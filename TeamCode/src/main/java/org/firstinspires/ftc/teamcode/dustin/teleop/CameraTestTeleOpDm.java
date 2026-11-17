@@ -30,7 +30,9 @@ import java.util.List;
  *
  * START POSE: during INIT the picked CELL's color also puts Pedro at that alliance's match start
  * (PedroDriveDm.RED_START_* / BLUE_START_*): touching the wall, centered on the up HIVE, facing
- * it. Set the robot there before PLAY, or headings and the shooting spot will be off.
+ * it. Set the robot there before PLAY, or headings and the shooting spot will be off. Keep it
+ * still and facing the CELL during INIT: TargetTrackerDm.AUTO_ANCHOR learns where the CELL is
+ * from there, and after PLAY the camera uses that to correct odometry drift.
  *
  * Pick a CELL with the D-pad (works during INIT too, robot still). The dashboard shows what the
  * camera reads of it: the SDK's whole-cluster range and bearing, then each of its tags.
@@ -165,6 +167,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
             return;
         }
 
+        tracker.finishLearning();
         recorder.setPhase("RUN");
         running = true;
         driverForwardHeading = drive.heading();
@@ -221,6 +224,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
     private void setStartPose() {
         drive.setMatchStart(isBlue(cell));
         recorder.event("start pose " + (isBlue(cell) ? "BLUE" : "RED"));
+        tracker.startLearning();   // sightings from the old start pose don't count
     }
 
     /** Feeds the camera to the tracker, and applies its pose correction, if any, to Pedro. */

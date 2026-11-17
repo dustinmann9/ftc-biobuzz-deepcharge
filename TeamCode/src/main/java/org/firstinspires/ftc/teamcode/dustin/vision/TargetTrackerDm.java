@@ -14,6 +14,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *
  *   1. Pose correction. If the CELL's real field position is known (CELL_X / CELL_Y), each good
  *      sighting says where the robot must be, and Pedro's pose is nudged toward it (RELOCALIZE).
+ *      AUTO_ANCHOR learns CELL_X / CELL_Y by itself: during INIT the robot sits at the known
+ *      match start, so the average of its sightings there is where the CELL really is.
  *   2. Aim. turnToTarget() gives the turn power that points the robot's front (the shooter
  *      side) at the CELL, while the driver keeps translating.
  *   3. Drive to the shot. driveToShot() gives the powers that put the robot SHOT_RANGE_IN from
@@ -59,6 +61,13 @@ public class TargetTrackerDm {
      * becomes its SHOT_HEADING_DEG.
      */
     public static boolean ANCHOR_NOW = false;
+    /**
+     * Learn the picked CELL's field spot from the sightings during INIT (startLearning() to
+     * finishLearning()). Replaces CELL_X / CELL_Y at every INIT, typed-in values included.
+     */
+    public static boolean AUTO_ANCHOR = true;
+    /** Fewer good INIT sightings than this: nothing learned, no pose correction this run. */
+    public static int AUTO_ANCHOR_MIN_SIGHTINGS = 10;
     public static boolean RELOCALIZE = true;
     /** Fraction of the camera's correction applied per sighting, 0-1. */
     public static double RELOCALIZE_GAIN = 0.2;
@@ -112,13 +121,60 @@ public class TargetTrackerDm {
     /** Robot pose correction to apply this loop (new Pose), or null. Read once by the TeleOp. */
     private Pose correctedPose;
 
-    /** The CELL to track. Changing it forgets the old one. */
+    // AUTO_ANCHOR: sightings collected during INIT.
+    private boolean learning;
+    private int learnedCount;
+    private double learnedSumX, learnedSumY;
+    private String learnResult = "";
+
+    /** The CELL to track. Changing it forgets the old one (and restarts learning). */
     public void setCell(Cell newCell) {
         if (newCell != cell) {
             cell = newCell;
             known = false;
             lastSightingNanos = 0;
+            if (learning) {
+                startLearning();
+            }
         }
+    }
+
+    /**
+     * Start of INIT, and again whenever the start pose changes: forget every CELL's field spot
+     * and start collecting the picked CELL's sightings. Does nothing with AUTO_ANCHOR off.
+     */
+    public void startLearning() {
+        if (!AUTO_ANCHOR) {
+            return;
+        }
+        for (int i = 0; i < CELL_X.length; i++) {
+            CELL_X[i] = Double.NaN;
+            CELL_Y[i] = Double.NaN;
+        }
+        learning = true;
+        learnedCount = 0;
+        learnedSumX = 0;
+        learnedSumY = 0;
+        known = false;
+        learnResult = "";
+    }
+
+    /** At PLAY: the INIT sightings' average becomes the CELL's field spot, if there were enough. */
+    public void finishLearning() {
+        if (!learning) {
+            return;
+        }
+        learning = false;
+        if (learnedCount >= AUTO_ANCHOR_MIN_SIGHTINGS) {
+            CELL_X[cell.ordinal()] = learnedSumX / learnedCount;
+            CELL_Y[cell.ordinal()] = learnedSumY / learnedCount;
+            learnResult = String.format("learned %s at (%.1f, %.1f) from %d sightings",
+                    cell, CELL_X[cell.ordinal()], CELL_Y[cell.ordinal()], learnedCount);
+        } else {
+            learnResult = String.format("not learned: %d of %d sightings in INIT, no pose correction",
+                    learnedCount, AUTO_ANCHOR_MIN_SIGHTINGS);
+        }
+        pendingEvent = "auto-anchor " + learnResult;
     }
 
     /**
@@ -177,7 +233,18 @@ public class TargetTrackerDm {
         double cellX = then.x() + seen.forwardIn * cos - seen.leftIn * sin;
         double cellY = then.y() + seen.forwardIn * sin + seen.leftIn * cos;
 
-        if (fieldKnown()) {
+        if (learning) {
+            // INIT, robot at the start: average the sightings, skipping ones far from the rest.
+            if (learnedCount >= 3 && Math.hypot(cellX - learnedSumX / learnedCount,
+                    cellY - learnedSumY / learnedCount) > RESET_JUMP_IN) {
+                return;
+            }
+            learnedSumX += cellX;
+            learnedSumY += cellY;
+            learnedCount++;
+            targetX = learnedSumX / learnedCount;
+            targetY = learnedSumY / learnedCount;
+        } else if (fieldKnown()) {
             // The CELL's real spot is known: the sighting says where the ROBOT was. Nudge the pose.
             double errX = CELL_X[cell.ordinal()] - cellX;
             double errY = CELL_Y[cell.ordinal()] - cellY;
@@ -330,6 +397,12 @@ public class TargetTrackerDm {
                             SHOT_HALF_WIDTH_DEG, centerOffsetDeg(pose))
                     : "distance only: no straight-on heading for this CELL");
         }
+        if (learning) {
+            dashboard.addData("Auto-anchor", learnedCount + " sightings so far (need "
+                    + AUTO_ANCHOR_MIN_SIGHTINGS + "); keep the robot still at the start");
+        } else if (!learnResult.isEmpty()) {
+            dashboard.addData("Auto-anchor", learnResult);
+        }
         dashboard.addData("Pose correction", fieldKnown() ? lastCorrection : "off (CELL field spot unknown)");
     }
 
@@ -345,6 +418,8 @@ public class TargetTrackerDm {
         recorder.put("track_center_offset_deg", centerOffsetDeg(pose));
         recorder.put("track_correction_in", lastCorrectionIn);
         recorder.put("track_corrected", correctedPose != null);
+        recorder.put("track_learning", learning);
+        recorder.put("track_learned_count", learnedCount);
         if (pendingEvent != null) {
             recorder.event(pendingEvent);
             pendingEvent = null;
