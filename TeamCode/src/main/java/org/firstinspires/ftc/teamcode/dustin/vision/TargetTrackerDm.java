@@ -17,9 +17,9 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *   2. Aim. turnToTarget() gives the turn power that points the robot's front (the shooter
  *      side) at the CELL, while the driver keeps translating.
  *   3. Drive to the shot. driveToShot() gives the powers that put the robot SHOT_RANGE_IN from
- *      the CELL, facing it, and within SHOT_HALF_WIDTH_DEG of the CELL's center line
- *      (SHOT_CENTER_DEG: the field direction from the CELL out to the good shooting spot).
- *      Without a center line it can only fix the distance.
+ *      the CELL, facing it, with the robot's heading within SHOT_HALF_WIDTH_DEG of the CELL's
+ *      straight-on heading (SHOT_HEADING_DEG). That pins down a spot, not just a distance, but
+ *      it needs a true heading: the TeleOp must start from the real start pose (PedroDriveDm).
  *
  * Aiming works from the odometry pose, not straight from the camera: each sighting fixes where
  * the CELL is on the field, and between sightings (or when a defender blocks the view, for up to
@@ -55,8 +55,8 @@ public class TargetTrackerDm {
     public static double[] CELL_Y = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
     /**
      * Set true in Panels with the robot parked at the good shooting spot: the picked CELL's
-     * current estimate becomes its CELL_X / CELL_Y, and the direction from it to the robot
-     * becomes its SHOT_CENTER_DEG.
+     * current estimate becomes its CELL_X / CELL_Y, and the heading that faces it from here
+     * becomes its SHOT_HEADING_DEG.
      */
     public static boolean ANCHOR_NOW = false;
     public static boolean RELOCALIZE = true;
@@ -84,11 +84,13 @@ public class TargetTrackerDm {
     /** Shooting spot: this far from the CELL (floor distance, robot center), facing it. */
     public static double SHOT_RANGE_IN = 36;
     /**
-     * Each CELL's center line, Cell order: the field direction (degrees, Pedro's frame) from the
-     * CELL out to the shooting spot. NaN = unknown: driveToShot() then fixes only the distance.
+     * Each CELL's straight-on heading, Cell order (RED_SCORING, RED_AUDIENCE, BLUE_AUDIENCE,
+     * BLUE_SCORING): the robot's heading, degrees, when it faces the CELL head-on. Red starts
+     * facing its HIVE at 0, blue at 180 (Raj's autos; see PedroDriveDm). NaN = unknown:
+     * driveToShot() then fixes only the distance.
      */
-    public static double[] SHOT_CENTER_DEG = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
-    /** The shooting spot may be this many degrees either side of the center line. */
+    public static double[] SHOT_HEADING_DEG = {0, 0, 180, 180};
+    /** The shooting spot's heading may be this many degrees either side of straight on. */
     public static double SHOT_HALF_WIDTH_DEG = 5;
     public static double DRIVE_P = 0.04;
     public static double DRIVE_KS = 0.06;
@@ -141,10 +143,10 @@ public class TargetTrackerDm {
             if (known) {
                 CELL_X[cell.ordinal()] = targetX;
                 CELL_Y[cell.ordinal()] = targetY;
-                SHOT_CENTER_DEG[cell.ordinal()] = Math.toDegrees(
-                        Math.atan2(pose.y() - targetY, pose.x() - targetX));
-                pendingEvent = String.format("anchored %s at (%.1f, %.1f), center line %.1f deg",
-                        cell, targetX, targetY, SHOT_CENTER_DEG[cell.ordinal()]);
+                SHOT_HEADING_DEG[cell.ordinal()] = Math.toDegrees(
+                        Math.atan2(targetY - pose.y(), targetX - pose.x()));
+                pendingEvent = String.format("anchored %s at (%.1f, %.1f), straight-on heading %.1f deg",
+                        cell, targetX, targetY, SHOT_HEADING_DEG[cell.ordinal()]);
             }
         }
         if (fieldKnown()) {
@@ -244,13 +246,19 @@ public class TargetTrackerDm {
     }
 
     private boolean centerKnown() {
-        return cell != null && !Double.isNaN(SHOT_CENTER_DEG[cell.ordinal()]);
+        return cell != null && !Double.isNaN(SHOT_HEADING_DEG[cell.ordinal()]);
+    }
+
+    /** Field direction from the CELL out to the straight-on spot: opposite the heading. */
+    private double centerRadians() {
+        return Math.toRadians(SHOT_HEADING_DEG[cell.ordinal()] + 180);
     }
 
     /**
-     * The shooting spot nearest the robot: SHOT_RANGE_IN from the CELL, and no more than
-     * SHOT_HALF_WIDTH_DEG off its center line. Without a center line, the point at that distance
-     * on the line from the CELL to the robot. {x, y}, or null without a target.
+     * The shooting spot nearest the robot: SHOT_RANGE_IN from the CELL, where facing the CELL
+     * puts the heading no more than SHOT_HALF_WIDTH_DEG from straight on. Without a straight-on
+     * heading, the point at that distance on the line from the CELL to the robot. {x, y}, or
+     * null without a target.
      */
     public double[] shotSpot(Pose pose) {
         if (!known) {
@@ -258,7 +266,7 @@ public class TargetTrackerDm {
         }
         double around = Math.atan2(pose.y() - targetY, pose.x() - targetX);   // CELL -> robot
         if (centerKnown()) {
-            double center = Math.toRadians(SHOT_CENTER_DEG[cell.ordinal()]);
+            double center = centerRadians();
             double offset = wrap(around - center);
             double limit = Math.toRadians(SHOT_HALF_WIDTH_DEG);
             around = center + Math.max(-limit, Math.min(limit, offset));
@@ -317,9 +325,10 @@ public class TargetTrackerDm {
                     aimErrorDeg(pose), atShot(pose) ? "AT SHOT" : ""));
             double[] spot = shotSpot(pose);
             dashboard.addData("Shot spot", centerKnown()
-                    ? String.format("(%.1f, %.1f), %.1f in away; %.1f deg off the center line (max %.0f)",
-                            spot[0], spot[1], shotErrorIn(pose), centerOffsetDeg(pose), SHOT_HALF_WIDTH_DEG)
-                    : "distance only: no center line (park at the good spot, set ANCHOR_NOW)");
+                    ? String.format("(%.1f, %.1f), %.1f in away; heading there %.0f +/- %.0f, here %.1f off",
+                            spot[0], spot[1], shotErrorIn(pose), SHOT_HEADING_DEG[cell.ordinal()],
+                            SHOT_HALF_WIDTH_DEG, centerOffsetDeg(pose))
+                    : "distance only: no straight-on heading for this CELL");
         }
         dashboard.addData("Pose correction", fieldKnown() ? lastCorrection : "off (CELL field spot unknown)");
     }
@@ -342,13 +351,16 @@ public class TargetTrackerDm {
         }
     }
 
-    /** Robot's angle around the CELL, from its center line, degrees. NaN if either is unknown. */
+    /**
+     * How far the heading that faces the CELL from here is from straight on, degrees. NaN if
+     * either is unknown.
+     */
     public double centerOffsetDeg(Pose pose) {
         if (!known || !centerKnown()) {
             return Double.NaN;
         }
         double around = Math.atan2(pose.y() - targetY, pose.x() - targetX);
-        return Math.toDegrees(wrap(around - Math.toRadians(SHOT_CENTER_DEG[cell.ordinal()])));
+        return Math.toDegrees(wrap(around - centerRadians()));
     }
 
     private static double wrap(double radians) {

@@ -28,12 +28,16 @@ import java.util.List;
  * BioBuzz TeleOp (Dustin) with the AprilTag camera, run from ONE gamepad. A copy of
  * BioBuzzTeleOpBaseDm + BioBuzzTeleOpDm, so the match TeleOp is untouched.
  *
+ * START POSE: during INIT the picked CELL's color also puts Pedro at that alliance's match start
+ * (PedroDriveDm.RED_START_* / BLUE_START_*): touching the wall, centered on the up HIVE, facing
+ * it. Set the robot there before PLAY, or headings and the shooting spot will be off.
+ *
  * Pick a CELL with the D-pad (works during INIT too, robot still). The dashboard shows what the
  * camera reads of it: the SDK's whole-cluster range and bearing, then each of its tags.
  * vision/TargetTrackerDm turns the sightings into a spot on the field, which the bumpers use:
  * hold LB to keep the front (shooter side) pointed at the CELL while you drive, hold RB to drive
- * to the shooting spot (TargetTrackerDm.SHOT_RANGE_IN from the CELL, facing it, within
- * SHOT_HALF_WIDTH_DEG of the CELL's center line once ANCHOR_NOW has set one). Let go of the
+ * to the shooting spot (TargetTrackerDm.SHOT_RANGE_IN from the CELL, facing it, heading within
+ * SHOT_HALF_WIDTH_DEG of the CELL's straight-on heading: 0 red, 180 blue). Let go of the
  * bumper and the sticks take over again. Both keep working from odometry for a few seconds when
  * the CELL drops out of view. Tuning, and pose correction from the camera, are in Panels under
  * TargetTrackerDm.
@@ -139,6 +143,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
     }
 
     private void runRecorded() {
+        setStartPose();
         // INIT: sensors and camera live, and the D-pad picks a CELL, but nothing moves.
         while (opModeInInit()) {
             readGamepad();
@@ -147,6 +152,8 @@ public class CameraTestTeleOpDm extends LinearOpMode {
             camera.update();
             updateTracker();
             dashboard.addLine("Camera Test [" + drive.name() + "] ready. D-pad picks a CELL. Press PLAY.");
+            dashboard.addLine("Start: " + (isBlue(cell) ? "BLUE" : "RED")
+                    + " -- robot against the wall, centered on the up HIVE, facing it.");
             reportTarget();
             tracker.report(dashboard, drive.pose());
             camera.report(dashboard);
@@ -190,6 +197,10 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         buttons.update();
     }
 
+    private static boolean isBlue(Cell cell) {
+        return cell == Cell.BLUE_AUDIENCE || cell == Cell.BLUE_SCORING;
+    }
+
     private void updateCell() {
         Cell picked = cellUp.pressed() ? Cell.RED_SCORING
                 : cellRight.pressed() ? Cell.RED_AUDIENCE
@@ -197,9 +208,19 @@ public class CameraTestTeleOpDm extends LinearOpMode {
                 : cellLeft.pressed() ? Cell.BLUE_SCORING
                 : cell;
         if (picked != cell) {
+            boolean allianceChanged = isBlue(picked) != isBlue(cell);
             cell = picked;
             recorder.event("cell " + cell);
+            if (allianceChanged && !running) {
+                setStartPose();
+            }
         }
+    }
+
+    /** Pedro to the picked alliance's match start. INIT only: the robot isn't moving. */
+    private void setStartPose() {
+        drive.setMatchStart(isBlue(cell));
+        recorder.event("start pose " + (isBlue(cell) ? "BLUE" : "RED"));
     }
 
     /** Feeds the camera to the tracker, and applies its pose correction, if any, to Pedro. */

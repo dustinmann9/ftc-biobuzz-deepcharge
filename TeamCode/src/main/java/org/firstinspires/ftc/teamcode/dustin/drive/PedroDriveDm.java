@@ -31,6 +31,11 @@ public class PedroDriveDm implements DriveTrainDm {
     public static double START_Y = 72;
     public static double START_HEADING_DEG = 0;
 
+    // The match starts, from Raj's autos (BiobuzzRedAuto / BiobuzzBlueAuto): touching the wall,
+    // centered on the HIVE, facing it. Field (0,0) and directions are Raj's: see BiobuzzRedAuto.
+    public static double RED_START_X = 9, RED_START_Y = 80, RED_START_HEADING_DEG = 0;
+    public static double BLUE_START_X = 135, BLUE_START_Y = 64, BLUE_START_HEADING_DEG = 180;
+
     private final Follower follower;
     private final String startSource;
 
@@ -67,6 +72,13 @@ public class PedroDriveDm implements DriveTrainDm {
     /** Pedro's pose as of the last update(): inches, heading in radians. */
     public Pose pose() {
         return follower.pose();
+    }
+
+    /** Puts Pedro at the red or blue match start (RED_START_* / BLUE_START_*). */
+    public void setMatchStart(boolean blue) {
+        follower.setPose(blue
+                ? new Pose(BLUE_START_X, BLUE_START_Y, Math.toRadians(BLUE_START_HEADING_DEG))
+                : new Pose(RED_START_X, RED_START_Y, Math.toRadians(RED_START_HEADING_DEG)));
     }
 
     /** Moves Pedro's idea of where the robot is (e.g. a camera correction). */
