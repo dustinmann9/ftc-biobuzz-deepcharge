@@ -32,6 +32,7 @@ from pathlib import Path
 SHOT_WINDOW_S = 0.15     # a shot's RPM drop happens within this long
 MIN_SHOT_GAP_S = 0.15    # two drops closer than this are the same shot
 VOLLEY_BREAK_S = 3.0     # this long without a shot starts a new volley
+MISMATCH_LOOPS = 3       # input vs. command must disagree this many loops in a row to count
 
 
 def num(value):
@@ -226,16 +227,25 @@ def report_inputs(rows):
             if event.startswith(("gamepad", "CRASH")):
                 notes.append(f"{seconds(r):7.2f} s  {event}")
     if "raw_lx" in rows[0]:
+        # raw_* is read when the row is written, at the end of the loop; cmd_* came from the
+        # stick at the start of it. So the first loop of a new push (or release) always looks
+        # mismatched. Only count a mismatch that lasts MISMATCH_LOOPS loops in a row.
         overridden = stuck = 0
+        override_run = stuck_run = 0
         for r in rows:
             if r["phase"] != "RUN":
+                override_run = stuck_run = 0
                 continue
             raw = [num(r[k]) or 0 for k in ("raw_lx", "raw_ly", "raw_rx")]
             merged = [num(r[k]) or 0 for k in ("merged_lx", "merged_ly", "merged_rx")]
             cmd = [num(r[k]) or 0 for k in ("cmd_forward", "cmd_left", "cmd_turn")]
-            if any(abs(a - b) > 0.05 for a, b in zip(raw, merged)):
+            override_run = override_run + 1 if any(abs(a - b) > 0.05 for a, b in zip(raw, merged)) else 0
+            if override_run >= MISMATCH_LOOPS:
                 overridden += 1
-            if max(abs(v) for v in raw) > 0.3 and max(abs(v) for v in cmd) < 0.01 and r.get("drive_mode") != "LOCKED":
+            pushed_no_drive = (max(abs(v) for v in raw) > 0.3 and max(abs(v) for v in cmd) < 0.01
+                               and r.get("drive_mode") != "LOCKED")
+            stuck_run = stuck_run + 1 if pushed_no_drive else 0
+            if stuck_run >= MISMATCH_LOOPS:
                 stuck += 1
         if overridden:
             notes.append(f"{overridden} loops where the Panels browser gamepad overrode the driver's sticks")

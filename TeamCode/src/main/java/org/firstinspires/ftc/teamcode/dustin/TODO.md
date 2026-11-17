@@ -5,10 +5,18 @@ is kept separate from the rest of the code.
 
 ## First bench session
 
-- [ ] Deploy `dustin-dev` and run `BioBuzz TeleOp (Dustin)` with the robot on blocks. Check that
-      loop time looks normal, a `dm_teleop_*.csv` appears in `/sdcard/FIRST/analysis/`, and
-      `tools/match_report.py` reads it. Deploying replaces whatever build is on the Control Hub;
-      this branch includes all of master's OpModes, so nothing is lost.
+- [x] Deploy `dustin-dev` and run `BioBuzz TeleOp (Dustin)` with the robot on blocks (done
+      2026-11-16, one gamepad switched between driver and operator, no flywheels). Two runs of
+      about 2 minutes: 65-66 loops/s, loop time median 14 ms, p95 22 ms, worst 61 ms, no stalls,
+      so recording every loop costs nothing noticeable. No gamepad dropouts or Pinpoint I2C errors
+      during either run, and no heading jumps. Battery 12.7 V at the start (a used battery),
+      lowest 11.97 V with the empty shooter axle spinning up (0.4 s to 2550 RPM).
+- [ ] **Fix the Driver Station's clock.** It set the hub to 2026-05-18 instead of 2026-11-16, so
+      every log and recording timestamp is wrong by about 6 months.
+- [ ] **The hub's file log stopped.** After the app was reinstalled, `/sdcard/robotControllerLog.txt`
+      stopped being written a few seconds after startup, so the bench test is only in the live
+      buffer, which a power cycle clears. That file is what diagnosed competition 2. Power-cycle
+      the robot and check the file grows before relying on it.
 - [ ] Push `dustin-dev` to the fork as a backup (no PR).
 - [ ] **Camera warning.** The active configuration (`Biobuzz.xml`) still lists `Webcam 1`
       (serial UC852), so the SDK posts "Unable to find webcam" at every startup (59 times on
