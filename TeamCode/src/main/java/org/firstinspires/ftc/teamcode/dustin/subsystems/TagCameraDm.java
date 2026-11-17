@@ -15,6 +15,7 @@ import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagLibrary;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
@@ -29,9 +30,11 @@ import java.util.concurrent.TimeUnit;
  * webcam named "Webcam 1". 640x480 MJPEG with goBILDA's lens calibration for that size, so ranges
  * come out in real inches. Changing the resolution means changing the four LENS_ numbers too.
  *
- * Each CELL has four tags (manual 9.9). SDK 12 can read them together as one cluster
- * (AprilTagClusterDetection) as well as one by one (AprilTagSingleDetection); this class sorts
- * both by CELL. A missing camera, or one that stops streaming, shows on the dashboard and in
+ * Each CELL has four tags (manual 9.9). SDK 12 reads the tags of a CELL only together, as one
+ * cluster (AprilTagClusterDetection): once an id belongs to a cluster in the tag library, it is
+ * never reported on its own. To see the ids too, a second processor (SINGLE_TAGS) knows the same
+ * tags as plain single tags (AprilTagSingleDetection). It costs camera frame rate, since every
+ * frame is searched twice. This class sorts both kinds by CELL. A missing camera, or one that stops streaming, shows on the dashboard and in
  * the recording, never as a crash.
  */
 @Configurable
@@ -48,6 +51,11 @@ public class TagCameraDm implements SubsystemDm {
     public static boolean MANUAL_EXPOSURE = false;
     public static double EXPOSURE_MS = 6;
     public static int GAIN = 150;
+
+    /** Also read each CELL tag on its own, to get its id. Set before INIT; costs frame rate. */
+    public static boolean SINGLE_TAGS = true;
+    /** Edge of the tag's black square, inches (manual 9.9; the SDK's BioBuzz library agrees). */
+    public static double TAG_SIZE_IN = 3.25;
 
     /** The four CELLs, with the names the SDK's BioBuzz tag library gives their clusters. */
     public enum Cell {
@@ -85,6 +93,7 @@ public class TagCameraDm implements SubsystemDm {
 
     private final VisionPortal portal;          // null if missing
     private final AprilTagProcessor aprilTag;   // null if missing
+    private final AprilTagProcessor singleTags; // null if missing or SINGLE_TAGS is off
     private final String status;
 
     /** This loop's detections, read once in update() so everything sees the same frame. */
@@ -101,6 +110,7 @@ public class TagCameraDm implements SubsystemDm {
         if (webcam == null) {
             portal = null;
             aprilTag = null;
+            singleTags = null;
             status = ENABLED ? "MISSING '" + NAME + "' in robot config" : "disabled";
             return;
         }
@@ -111,13 +121,32 @@ public class TagCameraDm implements SubsystemDm {
                 .setDrawTagOutline(true)
                 .setDrawAxes(true)
                 .build();
-        portal = new VisionPortal.Builder()
+        VisionPortal.Builder builder = new VisionPortal.Builder()
                 .setCamera(webcam)
                 .setCameraResolution(new Size(640, 480))
                 .setStreamFormat(VisionPortal.StreamFormat.MJPEG)
-                .addProcessor(aprilTag)
-                .build();
-        status = "active";
+                .addProcessor(aprilTag);
+        if (SINGLE_TAGS) {
+            AprilTagLibrary.Builder library = new AprilTagLibrary.Builder();
+            for (Cell cell : Cell.values()) {
+                for (int id = cell.firstId; id < cell.firstId + 4; id++) {
+                    library.addTag(id, cell.sdkName + " " + id, TAG_SIZE_IN, DistanceUnit.INCH);
+                }
+            }
+            singleTags = new AprilTagProcessor.Builder()
+                    .setTagLibrary(library.build())
+                    .setLensIntrinsics(LENS_FX, LENS_FY, LENS_CX, LENS_CY)
+                    .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
+                    .setDrawTagOutline(false)
+                    .setDrawAxes(false)
+                    .setDrawTagID(true)
+                    .build();
+            builder.addProcessor(singleTags);
+        } else {
+            singleTags = null;
+        }
+        portal = builder.build();
+        status = SINGLE_TAGS ? "active, clusters + single tags" : "active, clusters only";
     }
 
     public boolean isStreaming() {
@@ -176,10 +205,10 @@ public class TagCameraDm implements SubsystemDm {
     /** Reads this loop's detections, and sends exposure/gain once streaming or when they change. */
     @Override
     public void update() {
-        detections = aprilTag == null ? new ArrayList<>() : aprilTag.getDetections();
-        if (detections == null) {
-            detections = new ArrayList<>();
-        }
+        List<AprilTagDetection> latest = new ArrayList<>();
+        addAll(latest, aprilTag);
+        addAll(latest, singleTags);
+        detections = latest;
         if (!isStreaming()) {
             return;
         }
@@ -200,6 +229,15 @@ public class TagCameraDm implements SubsystemDm {
         appliedExposureMs = EXPOSURE_MS;
         appliedGain = GAIN;
         controlsApplied = true;
+    }
+
+    private static void addAll(List<AprilTagDetection> into, AprilTagProcessor processor) {
+        if (processor != null) {
+            List<AprilTagDetection> found = processor.getDetections();
+            if (found != null) {
+                into.addAll(found);
+            }
+        }
     }
 
     @Override
