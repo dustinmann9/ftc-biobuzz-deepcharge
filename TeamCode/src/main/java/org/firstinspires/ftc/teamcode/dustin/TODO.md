@@ -70,9 +70,24 @@ The Control Hub's own log (`/sdcard/robotControllerLog.txt`) showed both of thes
   - The upward CELL is the higher cluster, with hysteresis: switch only after the other one has
     been clearly higher for several frames. That stops the bouncing Raj saw.
   - An operator override button for which CELL is up.
-  - Camera health: check frames keep arriving and catch camera errors. When the camera is down,
-    fall back to odometry and retry now and then; never crash the OpMode. Another team's camera
-    crashed when their robot was bumped.
+  - Camera health: done in `TagCameraDm` (2026-11-16), from Total Chaos's findings (their repo's
+    `CAMERA-TROUBLESHOOTING.md`): processors built once per app run (SDK leak, issue #2366),
+    close at STOP on a background thread and wait for it at the next INIT (camera dead after
+    re-INIT), detections dropped after 500 ms without a frame, every camera call caught. Not
+    yet tested on the robot. Still to do: fall back to odometry when `working()` is false.
+- [ ] **Check the camera fixes on the robot.**
+  - Leak: note `adb shell dumpsys meminfo com.qualcomm.ftcrobotcontroller` (Native Heap), then
+    INIT/STOP "Camera Test (Dustin)" 10 times and read it again. Flat = fixed. Baseline after
+    the 2026-11-16 install, no OpMode run yet: about 3.4 MB. Raj's `AprilTag Check` and
+    `Shooter Tuning` still leak; each INIT of those costs about 28 MB until a power cycle.
+  - Re-INIT: INIT, PLAY, STOP, INIT again: the camera should reach STREAMING and show tags.
+  - Unplug the camera's USB while running: the TeleOp should keep driving and show NOT WORKING.
+  - Frame rate with `TagCameraDm.TAG_THREADS = 1` (avoids a crash in the C AprilTag library that
+    Total Chaos saw once) and with `SINGLE_TAGS` off. Both are read once per app run: Restart
+    Robot after changing.
+- [ ] **Camera hardware.** Strain relief on the camera's USB cable at both ends. Total Chaos's
+      hub freezes after hits came from a half-plugged XT30 into the Control Hub, and their dead
+      camera from power dips: check every XT30 and the power switch's spade connectors.
 - [ ] **Aim from position, not from the tag.** Any visible tag (either alliance) corrects Pedro's
       position. Distance and bearing to the upward CELL come from that position, so aiming keeps
       working when a defender blocks the view. A held button keeps the robot turned at the goal

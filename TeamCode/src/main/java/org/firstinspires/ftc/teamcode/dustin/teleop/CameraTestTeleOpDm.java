@@ -270,6 +270,9 @@ public class CameraTestTeleOpDm extends LinearOpMode {
     private void reportTarget() {
         dashboard.section("TARGET: " + cell.sdkName + " (tags " + cell.ids() + ")");
         dashboard.addLine("D-pad: Up RED SCORING, Right RED AUDIENCE, Down BLUE AUDIENCE, Left BLUE SCORING");
+        if (!camera.working()) {
+            dashboard.addData("Camera", "NOT WORKING" + (camera.problem().isEmpty() ? "" : ": " + camera.problem()));
+        }
         AprilTagClusterDetection cluster = camera.cluster(cell);
         if (cluster == null || cluster.ftcPose == null) {
             dashboard.addData("Cluster", "not in view");
