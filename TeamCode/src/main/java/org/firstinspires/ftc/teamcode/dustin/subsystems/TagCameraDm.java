@@ -81,6 +81,21 @@ public class TagCameraDm implements SubsystemDm {
     /** No new frame for this long: the last detections are dropped as stale. */
     public static double FRAME_TIMEOUT_MS = 500;
 
+    // Where the lens is on the robot, with the shooter side as the front. Robot is 18 x 18 in.
+    // Measured 2026-11-16 (temporary mount): camera 3.5-5.5 in from the left edge, its front face
+    // 4.5 in back from the front edge, 14 in above the floor. Live-editable in Panels.
+    /** Lens ahead of the robot's center, inches (9 - 4.5). */
+    public static double CAMERA_FORWARD_IN = 4.5;
+    /** Lens left of the robot's center, inches (9 - 4.5, the middle of 3.5-5.5). */
+    public static double CAMERA_LEFT_IN = 4.5;
+    /** Lens above the floor, inches. */
+    public static double CAMERA_HEIGHT_IN = 14;
+    /**
+     * How far the camera is tilted up, degrees. Not measured yet. To calibrate: hold a tag at a
+     * known height and change this until "height" in the camera test matches.
+     */
+    public static double CAMERA_PITCH_UP_DEG = 0;
+
     /** The four CELLs, with the names the SDK's BioBuzz tag library gives their clusters. */
     public enum Cell {
         RED_SCORING("RED SCORING", 30),
@@ -363,6 +378,38 @@ public class TagCameraDm implements SubsystemDm {
             }
         }
         return ids.toString().trim();
+    }
+
+    /**
+     * A detection seen from the robot's center instead of the camera, using CAMERA_*. Ground
+     * distance (flat on the floor, not straight-line), bearing (+ = to the LEFT, 0 = straight
+     * ahead of the shooter side) and the tag's height above the floor.
+     */
+    public static final class FromRobot {
+        public final double forwardIn, leftIn, heightIn, rangeIn, bearingDeg;
+
+        FromRobot(double forwardIn, double leftIn, double heightIn) {
+            this.forwardIn = forwardIn;
+            this.leftIn = leftIn;
+            this.heightIn = heightIn;
+            this.rangeIn = Math.hypot(forwardIn, leftIn);
+            this.bearingDeg = Math.toDegrees(Math.atan2(leftIn, forwardIn));
+        }
+    }
+
+    /** Where this detection is from the robot's center, or null if it has no pose. */
+    public static FromRobot fromRobot(AprilTagDetection detection) {
+        if (detection == null || detection.ftcPose == null) {
+            return null;
+        }
+        // ftcPose is in the camera's frame: x right, y out of the lens, z up (inches). Tilt it
+        // by the camera's pitch into the robot's frame, then move it to the robot's center.
+        double pitch = Math.toRadians(CAMERA_PITCH_UP_DEG);
+        double ahead = detection.ftcPose.y * Math.cos(pitch) - detection.ftcPose.z * Math.sin(pitch);
+        double up = detection.ftcPose.y * Math.sin(pitch) + detection.ftcPose.z * Math.cos(pitch);
+        return new FromRobot(CAMERA_FORWARD_IN + ahead,
+                CAMERA_LEFT_IN - detection.ftcPose.x,
+                CAMERA_HEIGHT_IN + up);
     }
 
     /** How old a detection's frame is, in ms. */

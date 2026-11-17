@@ -50,7 +50,9 @@ import java.util.List;
  *   D-pad Left        CELL BLUE SCORING  (tags 42-45)
  *
  * Bearing: + = the tag is to the LEFT of the camera, 0 = dead ahead. Range is camera to tag,
- * in inches, and is only right if the printed tags are 3.25 in (the black square's edge).
+ * in inches. "From robot center" moves that to the middle of the robot (TagCameraDm.CAMERA_*)
+ * and gives distance along the floor plus the tag's height. Ranges are only right if the
+ * printed tags are 3.25 in (the black square's edge).
  * Live picture: Driver Station > menu > Camera Stream, during INIT.
  *
  * Every loop is recorded to /sdcard/FIRST/analysis/dm_camera_test_*.csv.
@@ -279,6 +281,9 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         } else {
             dashboard.addData("Cluster range (in)", round1(cluster.ftcPose.range));
             dashboard.addData("Cluster bearing (deg)", round1(cluster.ftcPose.bearing));
+            TagCameraDm.FromRobot robot = TagCameraDm.fromRobot(cluster);
+            dashboard.addData("From robot center", round1(robot.rangeIn) + " in on the floor, "
+                    + round1(robot.bearingDeg) + " deg, height " + round1(robot.heightIn) + " in");
             dashboard.addData("Cluster found", cluster.percentClusterFound + "%, "
                     + Math.round(TagCameraDm.ageMs(cluster)) + " ms old");
         }
@@ -291,9 +296,12 @@ public class CameraTestTeleOpDm extends LinearOpMode {
                 dashboard.addData("Tag " + tag.id, "seen, no range (size unknown)");
                 continue;
             }
+            TagCameraDm.FromRobot robot = TagCameraDm.fromRobot(tag);
             dashboard.addData("Tag " + tag.id, round1(tag.ftcPose.range) + " in, "
                     + round1(tag.ftcPose.bearing) + " deg, yaw " + round1(tag.ftcPose.yaw)
-                    + ", conf " + Math.round(tag.decisionMargin));
+                    + ", conf " + Math.round(tag.decisionMargin)
+                    + " | robot " + round1(robot.rangeIn) + " in, " + round1(robot.bearingDeg)
+                    + " deg, h " + round1(robot.heightIn));
         }
     }
 
@@ -374,6 +382,10 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         recorder.put("target_cluster_bearing", clusterSeen ? cluster.ftcPose.bearing : null);
         recorder.put("target_cluster_pct", clusterSeen ? cluster.percentClusterFound : null);
         recorder.put("target_cluster_age_ms", clusterSeen ? TagCameraDm.ageMs(cluster) : null);
+        TagCameraDm.FromRobot robot = clusterSeen ? TagCameraDm.fromRobot(cluster) : null;
+        recorder.put("target_robot_range", robot == null ? null : robot.rangeIn);
+        recorder.put("target_robot_bearing", robot == null ? null : robot.bearingDeg);
+        recorder.put("target_height", robot == null ? null : robot.heightIn);
 
         List<AprilTagSingleDetection> tags = camera.tags(cell);
         StringBuilder ids = new StringBuilder();
