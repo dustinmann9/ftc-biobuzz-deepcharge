@@ -17,7 +17,9 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *   2. Aim. turnToTarget() gives the turn power that points the robot's front (the shooter
  *      side) at the CELL, while the driver keeps translating.
  *   3. Drive to the shot. driveToShot() gives the powers that put the robot SHOT_RANGE_IN from
- *      the CELL, facing it.
+ *      the CELL, facing it, and within SHOT_HALF_WIDTH_DEG of the CELL's center line
+ *      (SHOT_CENTER_DEG: the field direction from the CELL out to the good shooting spot).
+ *      Without a center line it can only fix the distance.
  *
  * Aiming works from the odometry pose, not straight from the camera: each sighting fixes where
  * the CELL is on the field, and between sightings (or when a defender blocks the view, for up to
@@ -51,7 +53,11 @@ public class TargetTrackerDm {
      */
     public static double[] CELL_X = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
     public static double[] CELL_Y = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
-    /** Set true in Panels: the picked CELL's current estimate becomes its CELL_X / CELL_Y. */
+    /**
+     * Set true in Panels with the robot parked at the good shooting spot: the picked CELL's
+     * current estimate becomes its CELL_X / CELL_Y, and the direction from it to the robot
+     * becomes its SHOT_CENTER_DEG.
+     */
     public static boolean ANCHOR_NOW = false;
     public static boolean RELOCALIZE = true;
     /** Fraction of the camera's correction applied per sighting, 0-1. */
@@ -77,6 +83,13 @@ public class TargetTrackerDm {
     // --- 3. Drive to the shot ---
     /** Shooting spot: this far from the CELL (floor distance, robot center), facing it. */
     public static double SHOT_RANGE_IN = 36;
+    /**
+     * Each CELL's center line, Cell order: the field direction (degrees, Pedro's frame) from the
+     * CELL out to the shooting spot. NaN = unknown: driveToShot() then fixes only the distance.
+     */
+    public static double[] SHOT_CENTER_DEG = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
+    /** The shooting spot may be this many degrees either side of the center line. */
+    public static double SHOT_HALF_WIDTH_DEG = 5;
     public static double DRIVE_P = 0.04;
     public static double DRIVE_KS = 0.06;
     public static double DRIVE_MAX_POWER = 0.5;
@@ -128,7 +141,10 @@ public class TargetTrackerDm {
             if (known) {
                 CELL_X[cell.ordinal()] = targetX;
                 CELL_Y[cell.ordinal()] = targetY;
-                pendingEvent = String.format("anchored %s at (%.1f, %.1f)", cell, targetX, targetY);
+                SHOT_CENTER_DEG[cell.ordinal()] = Math.toDegrees(
+                        Math.atan2(pose.y() - targetY, pose.x() - targetX));
+                pendingEvent = String.format("anchored %s at (%.1f, %.1f), center line %.1f deg",
+                        cell, targetX, targetY, SHOT_CENTER_DEG[cell.ordinal()]);
             }
         }
         if (fieldKnown()) {
@@ -227,24 +243,53 @@ public class TargetTrackerDm {
         return clamp(turn, AIM_MAX_TURN);
     }
 
+    private boolean centerKnown() {
+        return cell != null && !Double.isNaN(SHOT_CENTER_DEG[cell.ordinal()]);
+    }
+
     /**
-     * Robot powers {forward, left, turn} that bring the robot to SHOT_RANGE_IN from the CELL,
-     * facing it. Moves along the line to the CELL, whichever way the robot faces. Zeros without
-     * a target.
+     * The shooting spot nearest the robot: SHOT_RANGE_IN from the CELL, and no more than
+     * SHOT_HALF_WIDTH_DEG off its center line. Without a center line, the point at that distance
+     * on the line from the CELL to the robot. {x, y}, or null without a target.
+     */
+    public double[] shotSpot(Pose pose) {
+        if (!known) {
+            return null;
+        }
+        double around = Math.atan2(pose.y() - targetY, pose.x() - targetX);   // CELL -> robot
+        if (centerKnown()) {
+            double center = Math.toRadians(SHOT_CENTER_DEG[cell.ordinal()]);
+            double offset = wrap(around - center);
+            double limit = Math.toRadians(SHOT_HALF_WIDTH_DEG);
+            around = center + Math.max(-limit, Math.min(limit, offset));
+        }
+        return new double[] {targetX + SHOT_RANGE_IN * Math.cos(around),
+                targetY + SHOT_RANGE_IN * Math.sin(around)};
+    }
+
+    /** How far the robot is from shotSpot(), inches. NaN without a target. */
+    public double shotErrorIn(Pose pose) {
+        double[] spot = shotSpot(pose);
+        return spot == null ? Double.NaN : Math.hypot(spot[0] - pose.x(), spot[1] - pose.y());
+    }
+
+    /**
+     * Robot powers {forward, left, turn} that bring the robot to shotSpot(), facing the CELL,
+     * whichever way the robot faces. Zeros without a target.
      */
     public double[] driveToShot(Pose pose, double turnRateDegS) {
-        if (!known) {
+        double[] spot = shotSpot(pose);
+        if (spot == null) {
             return new double[] {0, 0, 0};
         }
-        double dx = targetX - pose.x();
-        double dy = targetY - pose.y();
+        double dx = spot[0] - pose.x();
+        double dy = spot[1] - pose.y();
         double distance = Math.hypot(dx, dy);
-        double rangeError = distance - SHOT_RANGE_IN;   // + = too far, drive toward
         double power = 0;
-        if (Math.abs(rangeError) > SHOT_TOLERANCE_IN && distance > 1) {
-            power = clamp(DRIVE_P * rangeError + Math.signum(rangeError) * DRIVE_KS, DRIVE_MAX_POWER);
+        if (distance > SHOT_TOLERANCE_IN) {
+            power = Math.min(DRIVE_P * distance + DRIVE_KS, DRIVE_MAX_POWER);
         }
-        // Field-frame push along the line to the CELL, turned into the robot's frame.
+        // Field-frame push toward the spot, turned into the robot's frame.
         double fieldX = power * dx / Math.max(distance, 1e-6);
         double fieldY = power * dy / Math.max(distance, 1e-6);
         double cos = Math.cos(pose.heading());
@@ -256,7 +301,7 @@ public class TargetTrackerDm {
 
     /** At the shooting spot and aimed. */
     public boolean atShot(Pose pose) {
-        return known && Math.abs(distanceIn(pose) - SHOT_RANGE_IN) <= SHOT_TOLERANCE_IN
+        return known && shotErrorIn(pose) <= SHOT_TOLERANCE_IN
                 && Math.abs(aimErrorDeg(pose)) <= AIM_TOLERANCE_DEG;
     }
 
@@ -270,6 +315,11 @@ public class TargetTrackerDm {
                     Double.isInfinite(sightingAgeMs()) ? "never" : Math.round(sightingAgeMs()) + " ms ago"));
             dashboard.addData("Distance / aim", String.format("%.1f in, %.1f deg %s", distanceIn(pose),
                     aimErrorDeg(pose), atShot(pose) ? "AT SHOT" : ""));
+            double[] spot = shotSpot(pose);
+            dashboard.addData("Shot spot", centerKnown()
+                    ? String.format("(%.1f, %.1f), %.1f in away; %.1f deg off the center line (max %.0f)",
+                            spot[0], spot[1], shotErrorIn(pose), centerOffsetDeg(pose), SHOT_HALF_WIDTH_DEG)
+                    : "distance only: no center line (park at the good spot, set ANCHOR_NOW)");
         }
         dashboard.addData("Pose correction", fieldKnown() ? lastCorrection : "off (CELL field spot unknown)");
     }
@@ -282,12 +332,23 @@ public class TargetTrackerDm {
         recorder.put("track_age_ms", Double.isInfinite(sightingAgeMs()) ? null : sightingAgeMs());
         recorder.put("track_distance", known ? distanceIn(pose) : null);
         recorder.put("track_aim_error_deg", known ? aimErrorDeg(pose) : null);
+        recorder.put("track_shot_error_in", known ? shotErrorIn(pose) : null);
+        recorder.put("track_center_offset_deg", centerOffsetDeg(pose));
         recorder.put("track_correction_in", lastCorrectionIn);
         recorder.put("track_corrected", correctedPose != null);
         if (pendingEvent != null) {
             recorder.event(pendingEvent);
             pendingEvent = null;
         }
+    }
+
+    /** Robot's angle around the CELL, from its center line, degrees. NaN if either is unknown. */
+    public double centerOffsetDeg(Pose pose) {
+        if (!known || !centerKnown()) {
+            return Double.NaN;
+        }
+        double around = Math.atan2(pose.y() - targetY, pose.x() - targetX);
+        return Math.toDegrees(wrap(around - Math.toRadians(SHOT_CENTER_DEG[cell.ordinal()])));
     }
 
     private static double wrap(double radians) {
