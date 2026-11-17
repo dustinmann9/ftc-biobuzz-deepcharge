@@ -1,0 +1,89 @@
+# dustin/ TODO
+
+Work for `BioBuzz TeleOp (Dustin)` and what comes after it. See `readme.md` for how this folder
+is kept separate from the rest of the code.
+
+## First bench session
+
+- [ ] Deploy `dustin-dev` and run `BioBuzz TeleOp (Dustin)` with the robot on blocks. Check that
+      loop time looks normal, a `dm_teleop_*.csv` appears in `/sdcard/FIRST/analysis/`, and
+      `tools/match_report.py` reads it. Deploying replaces whatever build is on the Control Hub;
+      this branch includes all of master's OpModes, so nothing is lost.
+- [ ] Push `dustin-dev` to the fork as a backup (no PR).
+
+## Hardware faults found in the 2026-11-14 competition logs
+
+The Control Hub's own log (`/sdcard/robotControllerLog.txt`) showed both of these.
+
+- [ ] **Pinpoint I2C.** About 300 error lines: `I2C_TIMEOUT_SDA_STUCK` and failed 40-byte Pinpoint
+      reads (Control Hub, I2C bus 1, address 0x31), during TeleOp around 10:52-11:03, 12:21 and
+      14:07. "SDA stuck" is usually electrical: a loose or damaged cable, a marginal connector, or
+      noise from running next to motor wires. Field-centric driving takes its heading from the
+      Pinpoint, so a bad read can make the robot drive the wrong way for the stick, which feels
+      like a controller problem. Reseat or replace the cable, route it away from motor and battery
+      wires, add strain relief. Test: wiggle the cable with TeleOp running while watching the log
+      live over USB (`adb logcat | grep LynxI2cDeviceSynch`).
+- [ ] **Gamepad USB.** 36 "synthetic gamepad" events (`Gamepad.ID_SYNTHETIC`, the Driver Station's
+      at-rest stand-in for a gamepad that dropped out), mostly during TeleOp, on both gamepads,
+      often both within 1-2 s of each other. That points at something they share on the Driver
+      Station side (a hub or adapter, the Driver Hub's ports, or the Driver Hub being bumped) as
+      well as worn controller ports. Wiggle-test each controller and port. Pull the Driver Hub's
+      own log over USB, which records USB disconnects directly.
+- [ ] **Battery and connectors.** Feel for warm connectors after a hard run (warm = resistance).
+      Label the batteries so a weak one can be found; a battery tester that reads internal
+      resistance (e.g. a Battery Beak) makes it a number.
+- [ ] **At competitions:** enter the match number on the Driver Station. Without it every log is
+      `Match-0-<OpMode>` and each run overwrites the last.
+
+## Redundancy (software)
+
+- [ ] **Pinpoint fallback.** Detect failing Pinpoint reads and switch heading to the Control Hub
+      IMU automatically, so field-centric driving survives an I2C dropout. Record which source is
+      in use.
+- [ ] **Camera target lock.** Copy `TagCamera` into this folder and re-mount the camera. Manual
+      section 9.9: tags are on the bottom face of each CELL, four per cluster. Red CELLs are 30-33
+      (far side) and 34-37 (audience side); blue are 38-41 (audience side) and 42-45 (far side).
+      The HIVE tips, so which CELL is the target changes during a match.
+  - Only this alliance's IDs count; the OpMode says which alliance.
+  - The upward CELL is the higher cluster, with hysteresis: switch only after the other one has
+    been clearly higher for several frames. That stops the bouncing Raj saw.
+  - An operator override button for which CELL is up.
+  - Camera health: check frames keep arriving and catch camera errors. When the camera is down,
+    fall back to odometry and retry now and then; never crash the OpMode. Another team's camera
+    crashed when their robot was bumped.
+- [ ] **Aim from position, not from the tag.** Any visible tag (either alliance) corrects Pedro's
+      position. Distance and bearing to the upward CELL come from that position, so aiming keeps
+      working when a defender blocks the view. A held button keeps the robot turned at the goal
+      while the driver still drives (Pedro's `ManualDrive.headingLock`).
+- [ ] **Hub current logging.** Log each hub's total current in the recorder. Voltage drop divided
+      by current gives the robot's real resistance, which shows a battery or connector going bad.
+
+## Shooter redesign (after the mechanical work)
+
+Plan: two shooters, physically separate, each with its own motors and transport/gate, and a
+3D-printed chute with a servo-driven hood for a variable launch angle.
+
+- [ ] **Two independent `ShooterDm` instances**, each with its own settings (names, directions,
+      RPM, gains) and its own transport/gate, so they can fire together, alone, or one after the
+      other. Check that Panels can still edit per-shooter settings live.
+- [ ] **`HoodDm`.** goBILDA torque servo (holding torque matters more than speed). Angle in
+      degrees, calibrated from two protractor measurements; software end stops; settle time
+      estimated from the size of the move. Optional: a pot or absolute encoder on the hood axle
+      into an analog port, so the code can confirm the angle.
+- [ ] **Own Shooter Tuning** with a hood control, logging which shooter fired, to build a
+      distance -> hood angle table per shooter at a fixed RPM. A fixed RPM means no waiting for
+      the flywheel between spots, and the same recovery after every shot.
+- [ ] **Fire only when ready**, per shooter: flywheel at speed and hood settled.
+
+## Autos (none in this folder yet)
+
+- [ ] Copy back the autos that are needed (Red/Blue Flower), suffixed `Dm`, with the recorder.
+- [ ] Wait for flywheel speed instead of fixed spin-up timers (same idea as PR #2).
+- [ ] Alternate shooting spots when the usual one is defended, once aiming from position works.
+
+## Housekeeping
+
+- [ ] Merge master into `dustin-dev` whenever it moves.
+- [ ] Refresh the driver card once the controls settle.
+- [ ] Driver Y does nothing in the Pedro TeleOp (it was the backup TeleOp's velocity-mode toggle);
+      free for something else.
