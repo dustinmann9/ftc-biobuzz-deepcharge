@@ -38,6 +38,10 @@ The Control Hub's own log (`/sdcard/robotControllerLog.txt`) showed both of thes
       like a controller problem. Reseat or replace the cable, route it away from motor and battery
       wires, add strain relief. Test: wiggle the cable with TeleOp running while watching the log
       live over USB (`adb logcat | grep LynxI2cDeviceSynch`).
+      Bench wiggle test 2026-11-16: the gamepad and Pinpoint cables felt solid and logged nothing,
+      so the fault may need match vibration or impacts. Still to check: the odometry pod cables.
+      A bad pod cable wouldn't cause these I2C errors. It would show up as sudden jumps in `x` /
+      `y` in the recording, so add a pose-jump check to `match_report.py`.
 - [ ] **Gamepad USB.** 36 "synthetic gamepad" events (`Gamepad.ID_SYNTHETIC`, the Driver Station's
       at-rest stand-in for a gamepad that dropped out), mostly during TeleOp, on both gamepads,
       often both within 1-2 s of each other. That points at something they share on the Driver
