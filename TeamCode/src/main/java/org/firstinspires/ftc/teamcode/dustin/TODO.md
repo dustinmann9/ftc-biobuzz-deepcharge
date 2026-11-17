@@ -18,6 +18,9 @@ is kept separate from the rest of the code.
       buffer, which a power cycle clears. That file is what diagnosed competition 2. Power-cycle
       the robot and check the file grows before relying on it.
 - [ ] Push `dustin-dev` to the fork as a backup (no PR).
+- [x] Camera re-mounted (temporary mount, 2026-11-16). It's the same camera the configuration
+      expects (UC852), so the warning below cleared. `Camera Test (Dustin)` is deployed: test it
+      with the printed tags, and check the range against a tape measure.
 - [ ] **Camera warning.** The active configuration (`Biobuzz.xml`) still lists `Webcam 1`
       (serial UC852), so the SDK posts "Unable to find webcam" at every startup (59 times on
       11-14). It's a configuration issue, not code; `BioBuzz TeleOp (Dustin)` doesn't use the

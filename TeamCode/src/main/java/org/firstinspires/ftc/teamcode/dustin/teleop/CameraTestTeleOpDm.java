@@ -1,0 +1,429 @@
+package org.firstinspires.ftc.teamcode.dustin.teleop;
+
+import android.os.SystemClock;
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.Gamepad;
+
+import org.firstinspires.ftc.teamcode.dustin.drive.DriveTrainDm;
+import org.firstinspires.ftc.teamcode.dustin.drive.PedroDriveDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.BatteryDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.ButtonDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.FlowerGateDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.IntakeDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.ShooterDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm.Cell;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.TransportDm;
+import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
+
+import java.util.List;
+
+/**
+ * BioBuzz TeleOp (Dustin) with the AprilTag camera, run from ONE gamepad. A copy of
+ * BioBuzzTeleOpBaseDm + BioBuzzTeleOpDm, so the match TeleOp is untouched.
+ *
+ * Pick a CELL with the D-pad (works during INIT too, robot still). The dashboard shows what the
+ * camera reads of it: the SDK's whole-cluster range and bearing, then each of its tags.
+ *
+ * GAMEPAD 1 (everything):
+ *   left stick        drive (field-centric by default)
+ *   right stick X     turn
+ *   left trigger      hold for slow mode
+ *   right trigger     hold for turbo
+ *   A                 make the way the robot faces now the new "forward"
+ *   BACK              switch field-centric / robot-centric
+ *   B                 hold to lock in place
+ *   right bumper      toggle intake + transportLeft
+ *   left bumper       hold: intake + transport all backwards (unjam)
+ *   X (hold)          shoot: flywheel on + transportRight into it (+ intake on)
+ *   right stick click flywheel on / off
+ *   Y (hold)          flower gate down; let go = up
+ *   D-pad Up          CELL RED SCORING   (tags 30-33)
+ *   D-pad Right       CELL RED AUDIENCE  (tags 34-37)
+ *   D-pad Down        CELL BLUE AUDIENCE (tags 38-41)
+ *   D-pad Left        CELL BLUE SCORING  (tags 42-45)
+ *
+ * Bearing: + = the tag is to the LEFT of the camera, 0 = dead ahead. Range is camera to tag,
+ * in inches, and is only right if the printed tags are 3.25 in (the black square's edge).
+ * Live picture: Driver Station > menu > Camera Stream, during INIT.
+ *
+ * Every loop is recorded to /sdcard/FIRST/analysis/dm_camera_test_*.csv.
+ */
+@TeleOp(name = "Camera Test (Dustin)", group = "Dustin")
+public class CameraTestTeleOpDm extends LinearOpMode {
+
+    private DriveTrainDm drive;
+    private DashboardDm dashboard;
+    private Gamepad pad;   // gamepad 1, everything
+
+    private IntakeDm intake;
+    private TransportDm transport;
+    private ShooterDm shooter;
+    private FlowerGateDm flowerGate;
+    private TagCameraDm camera;
+
+    private MatchRecorderDm recorder;
+    private int lastGamepadId;
+    private boolean running;
+    // What updateDriving() sent to the drivetrain this loop, for the recording.
+    private double cmdForward, cmdLeft, cmdTurn;
+
+    /** Field heading that counts as "away from the driver". Set at start and by button A. */
+    private double driverForwardHeading;
+
+    private Cell cell = Cell.RED_SCORING;
+
+    // Must be ABOVE the buttons -- they register themselves while being created.
+    private final ButtonDm.Group buttons = new ButtonDm.Group();
+
+    private final ButtonDm slowMode       = buttons.add(() -> pad.left_trigger > 0.5);
+    private final ButtonDm turboMode      = buttons.add(() -> pad.right_trigger > 0.5);
+    private final ButtonDm resetForward   = buttons.add(() -> pad.a);
+    private final ButtonDm toggleCentric  = buttons.add(() -> pad.back);
+    private final ButtonDm lockPosition   = buttons.add(() -> pad.b);
+
+    private final ButtonDm intakeOn       = buttons.toggle(() -> pad.right_bumper);
+    private final ButtonDm eject          = buttons.add(() -> pad.left_bumper);
+    private final ButtonDm shoot          = buttons.add(() -> pad.x);
+    private final ButtonDm flywheel       = buttons.add(() -> pad.right_stick_button);
+    private final ButtonDm flower         = buttons.add(() -> pad.y);
+
+    private final ButtonDm cellUp         = buttons.add(() -> pad.dpad_up);
+    private final ButtonDm cellRight      = buttons.add(() -> pad.dpad_right);
+    private final ButtonDm cellDown       = buttons.add(() -> pad.dpad_down);
+    private final ButtonDm cellLeft       = buttons.add(() -> pad.dpad_left);
+
+    @Override
+    public void runOpMode() {
+        dashboard = new DashboardDm(telemetry);
+        drive = new PedroDriveDm(hardwareMap);
+
+        intake = new IntakeDm(hardwareMap);
+        transport = new TransportDm(hardwareMap);
+        shooter = new ShooterDm(hardwareMap);
+        flowerGate = new FlowerGateDm(hardwareMap);
+        camera = new TagCameraDm(hardwareMap);
+
+        recorder = new MatchRecorderDm("dm_camera_test", new BatteryDm(hardwareMap));
+        lastGamepadId = gamepad1.getGamepadId();
+        try {
+            runRecorded();
+        } catch (RuntimeException e) {
+            // Get the crash into the file before the OpMode dies.
+            recorder.event("CRASH " + e);
+            recorder.endLoop();
+            throw e;
+        } finally {
+            camera.stop();
+            recorder.close();
+        }
+    }
+
+    private void runRecorded() {
+        // INIT: sensors and camera live, and the D-pad picks a CELL, but nothing moves.
+        while (opModeInInit()) {
+            readGamepad();
+            updateCell();
+            drive.update();
+            camera.update();
+            dashboard.addLine("Camera Test [" + drive.name() + "] ready. D-pad picks a CELL. Press PLAY.");
+            reportTarget();
+            camera.report(dashboard);
+            drive.report(dashboard);
+            dashboard.update();
+            recordLoop();
+        }
+        if (isStopRequested()) {
+            return;
+        }
+
+        recorder.setPhase("RUN");
+        running = true;
+        driverForwardHeading = drive.heading();
+
+        while (opModeIsActive()) {
+            readGamepad();
+            updateCell();
+            updateDriving();
+            drive.update();
+            camera.update();
+            updateMechanisms();
+            updateDashboard();
+            recordLoop();
+        }
+
+        drive.stop();
+        intake.stop();
+        transport.stop();
+        shooter.stop();
+        flowerGate.stop();
+        recorder.setPhase("STOP");
+        recorder.endLoop();
+    }
+
+    /** Reads the gamepad once, so everything below sees the same thing. */
+    private void readGamepad() {
+        pad = DriverSettingsDm.ALLOW_BROWSER_GAMEPAD ? dashboard.mergeGamepad(gamepad1) : gamepad1;
+        buttons.update();
+    }
+
+    private void updateCell() {
+        Cell picked = cellUp.pressed() ? Cell.RED_SCORING
+                : cellRight.pressed() ? Cell.RED_AUDIENCE
+                : cellDown.pressed() ? Cell.BLUE_AUDIENCE
+                : cellLeft.pressed() ? Cell.BLUE_SCORING
+                : cell;
+        if (picked != cell) {
+            cell = picked;
+            recorder.event("cell " + cell);
+        }
+    }
+
+    private void updateDriving() {
+        if (toggleCentric.pressed()) {
+            DriverSettingsDm.FIELD_CENTRIC = !DriverSettingsDm.FIELD_CENTRIC;   // same switch Panels shows
+        }
+        if (resetForward.pressed()) {
+            driverForwardHeading = drive.heading();
+        }
+
+        if (lockPosition.down()) {
+            drive.lock(lockPosition.pressed());
+            cmdForward = 0;
+            cmdLeft = 0;
+            cmdTurn = 0;
+            return;
+        }
+
+        // Pedro's frame: +forward, +left, +turn = counter-clockwise. The gamepad's Y axis is
+        // negative when pushed forward, and its X axes are positive to the right, so all
+        // three are flipped.
+        double forward = -deadzone(pad.left_stick_y);
+        double left = -deadzone(pad.left_stick_x);
+        double turn = -deadzone(pad.right_stick_x) * DriverSettingsDm.TURN_SCALE;
+
+        if (DriverSettingsDm.FIELD_CENTRIC) {
+            // Rotate the stick (which is in the driver's frame) into the robot's frame.
+            double angle = drive.heading() - driverForwardHeading;
+            double cos = Math.cos(angle);
+            double sin = Math.sin(angle);
+            double robotForward = forward * cos + left * sin;
+            double robotLeft = -forward * sin + left * cos;
+            forward = robotForward;
+            left = robotLeft;
+        }
+
+        double speed = DriverSettingsDm.NORMAL_SPEED;
+        if (slowMode.down()) {
+            speed = DriverSettingsDm.SLOW_SPEED;
+        } else if (turboMode.down()) {
+            speed = DriverSettingsDm.TURBO_SPEED;
+        }
+
+        cmdForward = forward * speed;
+        cmdLeft = left * speed;
+        cmdTurn = turn * speed;
+        drive.drive(cmdForward, cmdLeft, cmdTurn);
+    }
+
+    private void updateMechanisms() {
+        // X shoots: flywheel on, and intake + transportLeft switched on if they were off (both
+        // stay on afterwards). Done before the toggle is read below, so it counts this loop.
+        if (shoot.down()) {
+            shooter.setSpinning(true);
+            intakeOn.setOn(true);
+        }
+
+        if (eject.down()) {
+            // Unjam wins and lasts only while held; the toggle is left alone, so letting go
+            // puts things back to what they were doing.
+            intake.setState(IntakeDm.State.EJECT);
+            transport.setState(TransportDm.State.REVERSE);
+        } else {
+            intake.setState(intakeOn.isOn() ? IntakeDm.State.INTAKE : IntakeDm.State.OFF);
+            // transportLeft carries balls in with the intake; transportRight only feeds the
+            // flywheel, while X is held.
+            transport.setSides(intakeOn.isOn() ? TransportDm.State.FEED : TransportDm.State.OFF,
+                    shoot.down() ? TransportDm.State.FEED : TransportDm.State.OFF);
+        }
+
+        if (flywheel.pressed() && !shoot.down()) {
+            shooter.setSpinning(!shooter.isSpinning());
+        }
+        // Held X spins the gate whatever the flywheel speed (the driver's choice).
+        shooter.setGateTestOpen(shoot.down());
+        flowerGate.setRotating(flower.down());
+
+        intake.update();
+        transport.update();
+        shooter.update();
+        flowerGate.update();
+    }
+
+    /** What the camera reads of the picked CELL: the whole cluster, then each tag. */
+    private void reportTarget() {
+        dashboard.section("TARGET: " + cell.sdkName + " (tags " + cell.ids() + ")");
+        dashboard.addLine("D-pad: Up RED SCORING, Right RED AUDIENCE, Down BLUE AUDIENCE, Left BLUE SCORING");
+        AprilTagClusterDetection cluster = camera.cluster(cell);
+        if (cluster == null || cluster.ftcPose == null) {
+            dashboard.addData("Cluster", "not in view");
+        } else {
+            dashboard.addData("Cluster range (in)", round1(cluster.ftcPose.range));
+            dashboard.addData("Cluster bearing (deg)", round1(cluster.ftcPose.bearing));
+            dashboard.addData("Cluster found", cluster.percentClusterFound + "%, "
+                    + Math.round(TagCameraDm.ageMs(cluster)) + " ms old");
+        }
+        List<AprilTagSingleDetection> tags = camera.tags(cell);
+        if (tags.isEmpty()) {
+            dashboard.addData("Tags", "none of " + cell.ids() + " in view");
+        }
+        for (AprilTagSingleDetection tag : tags) {
+            if (tag.ftcPose == null) {
+                dashboard.addData("Tag " + tag.id, "seen, no range (size unknown)");
+                continue;
+            }
+            dashboard.addData("Tag " + tag.id, round1(tag.ftcPose.range) + " in, "
+                    + round1(tag.ftcPose.bearing) + " deg, yaw " + round1(tag.ftcPose.yaw)
+                    + ", conf " + Math.round(tag.decisionMargin));
+        }
+    }
+
+    private void updateDashboard() {
+        reportTarget();
+        camera.report(dashboard);
+
+        dashboard.section("DRIVE: " + drive.name());
+        dashboard.addData("Mode", lockPosition.down() ? "LOCKED"
+                : DriverSettingsDm.FIELD_CENTRIC ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
+        dashboard.addData("Speed", slowMode.down() ? "SLOW" : turboMode.down() ? "TURBO" : "NORMAL");
+        if (DriverSettingsDm.ALLOW_BROWSER_GAMEPAD) {
+            dashboard.addData("Browser gamepad", "ON -- turn off for matches");
+        }
+        drive.report(dashboard);
+
+        intake.report(dashboard);
+        transport.report(dashboard);
+        shooter.report(dashboard);
+        flowerGate.report(dashboard);
+
+        dashboard.update();
+    }
+
+    /**
+     * One row of the recording: the gamepad, the drive command, every mechanism, and what the
+     * camera saw of the picked CELL (target_*). The first tag listed is the lowest id in view.
+     */
+    private void recordLoop() {
+        recorder.put("uptime_ms", SystemClock.uptimeMillis());
+        recorder.put("gamepad_id", gamepad1.getGamepadId());
+        recorder.put("gamepad_timestamp", gamepad1.timestamp);
+        recordGamepad("raw", gamepad1);
+        recordGamepad("merged", pad);
+
+        recorder.put("cmd_forward", running ? cmdForward : null);
+        recorder.put("cmd_left", running ? cmdLeft : null);
+        recorder.put("cmd_turn", running ? cmdTurn : null);
+        recorder.put("drive_mode", !running ? null : lockPosition.down() ? "LOCKED"
+                : DriverSettingsDm.FIELD_CENTRIC ? "FIELD" : "ROBOT");
+        recorder.put("speed_mode", !running ? null
+                : slowMode.down() ? "SLOW" : turboMode.down() ? "TURBO" : "NORMAL");
+        drive.record(recorder);
+        intake.record(recorder);
+        transport.record(recorder);
+        shooter.record(recorder);
+        flowerGate.record(recorder);
+        camera.record(recorder);
+        recordTarget();
+
+        int gamepadId = gamepad1.getGamepadId();
+        if (gamepadId != lastGamepadId) {
+            recorder.event("gamepad1 id " + lastGamepadId + " -> " + gamepadId);
+            lastGamepadId = gamepadId;
+        }
+        if (running) {
+            eventIf(intakeOn.pressed(), intakeOn.isOn() ? "intake on" : "intake off");
+            eventIf(eject.pressed(), "eject start");
+            eventIf(eject.released(), "eject end");
+            eventIf(flywheel.pressed(), "flywheel toggled");
+            eventIf(shoot.pressed(), "shoot start");
+            eventIf(shoot.released(), "shoot end");
+            eventIf(lockPosition.pressed(), "lock");
+            eventIf(lockPosition.released(), "unlock");
+            eventIf(resetForward.pressed(), "reset forward");
+            eventIf(toggleCentric.pressed(), DriverSettingsDm.FIELD_CENTRIC ? "field-centric" : "robot-centric");
+            eventIf(flower.pressed(), "flower gate down");
+            eventIf(flower.released(), "flower gate up");
+        }
+        recorder.endLoop();
+    }
+
+    private void recordTarget() {
+        AprilTagClusterDetection cluster = camera.cluster(cell);
+        boolean clusterSeen = cluster != null && cluster.ftcPose != null;
+        recorder.put("target_cell", cell.toString());
+        recorder.put("target_cluster_range", clusterSeen ? cluster.ftcPose.range : null);
+        recorder.put("target_cluster_bearing", clusterSeen ? cluster.ftcPose.bearing : null);
+        recorder.put("target_cluster_pct", clusterSeen ? cluster.percentClusterFound : null);
+        recorder.put("target_cluster_age_ms", clusterSeen ? TagCameraDm.ageMs(cluster) : null);
+
+        List<AprilTagSingleDetection> tags = camera.tags(cell);
+        StringBuilder ids = new StringBuilder();
+        for (AprilTagSingleDetection tag : tags) {
+            ids.append(tag.id).append(' ');
+        }
+        AprilTagDetection first = tags.isEmpty() ? null : tags.get(0);
+        boolean tagSeen = first != null && first.ftcPose != null;
+        recorder.put("target_tags", ids.toString().trim());
+        recorder.put("target_tag_id", tags.isEmpty() ? null : tags.get(0).id);
+        recorder.put("target_tag_range", tagSeen ? first.ftcPose.range : null);
+        recorder.put("target_tag_bearing", tagSeen ? first.ftcPose.bearing : null);
+    }
+
+    private void recordGamepad(String prefix, Gamepad g) {
+        recorder.put(prefix + "_lx", g == null ? null : g.left_stick_x);
+        recorder.put(prefix + "_ly", g == null ? null : g.left_stick_y);
+        recorder.put(prefix + "_rx", g == null ? null : g.right_stick_x);
+        recorder.put(prefix + "_lt", g == null ? null : g.left_trigger);
+        recorder.put(prefix + "_rt", g == null ? null : g.right_trigger);
+        recorder.put(prefix + "_buttons", g == null ? null : buttonsDown(g));
+    }
+
+    /** The buttons held right now, e.g. "A RB DU". Empty when none are. */
+    private static String buttonsDown(Gamepad g) {
+        StringBuilder held = new StringBuilder();
+        if (g.a) held.append("A ");
+        if (g.b) held.append("B ");
+        if (g.x) held.append("X ");
+        if (g.y) held.append("Y ");
+        if (g.left_bumper) held.append("LB ");
+        if (g.right_bumper) held.append("RB ");
+        if (g.dpad_up) held.append("DU ");
+        if (g.dpad_down) held.append("DD ");
+        if (g.dpad_left) held.append("DL ");
+        if (g.dpad_right) held.append("DR ");
+        if (g.right_stick_button) held.append("RS ");
+        if (g.back) held.append("BACK ");
+        if (g.start) held.append("START ");
+        return held.toString().trim();
+    }
+
+    private void eventIf(boolean happened, String text) {
+        if (happened) {
+            recorder.event(text);
+        }
+    }
+
+    private static double deadzone(double stick) {
+        return Math.abs(stick) < DriverSettingsDm.STICK_DEADZONE ? 0.0 : stick;
+    }
+
+    private static double round1(double value) {
+        return Math.round(value * 10) / 10.0;
+    }
+}

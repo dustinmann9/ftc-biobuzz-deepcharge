@@ -4,6 +4,10 @@ Dustin's working copy of the BioBuzz TeleOp (Pedro drive), so it can change with
 anyone else's code. It shows on the Driver Station as "BioBuzz TeleOp (Dustin)", in the "Dustin"
 group. No autos or backup TeleOp yet.
 
+"Camera Test (Dustin)" is a copy of it run from one gamepad, with the AprilTag camera
+(`subsystems/TagCameraDm`): the D-pad picks a CELL and the dashboard shows its range, bearing
+and tag ids.
+
 Rules that keep merging conflict-free:
 
 - Only files in this folder change on this branch. Never edit code outside `dustin/`.
