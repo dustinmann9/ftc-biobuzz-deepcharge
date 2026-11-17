@@ -12,6 +12,8 @@ import org.firstinspires.ftc.teamcode.dustin.lib.ButtonDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.FlowerGateDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.IndicatorLightsDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.IndicatorLightsDm.Color;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.IntakeDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.ShooterDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm;
@@ -19,6 +21,7 @@ import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm.Cell;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TransportDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.HiveStateDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.HiveStateDm.Alliance;
+import org.firstinspires.ftc.teamcode.dustin.vision.ShotWindowDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
@@ -39,7 +42,16 @@ import java.util.List;
  * TARGET: our HIVE's up CELL, from vision/HiveStateDm (which CELL the camera sees higher). The
  * dashboard shows which CELL of each HIVE is up and down, and the recording logs every tip.
  * D-pad Up overrides it (SCORING, then AUDIENCE, then SCORING...), D-pad Down goes back to
- * automatic. The dashboard also shows what the camera reads of the target: the SDK's
+ * automatic.
+ *
+ * LIGHTS (subsystems/IndicatorLightsDm, servos "hiveLight" and "shotLight"; optional):
+ *   HIVE light  color = the CELL being aimed at: orange SCORING, azure AUDIENCE.
+ *               Solid = it's our up CELL. Blinking = it isn't, or which is up isn't known yet
+ *               (override on, or no sighting yet). Off = no target.
+ *   SHOT light  green = good shot from here (vision/ShotWindowDm), yellow = target known but not
+ *               a good shot yet, red = no target. Blinking = the camera isn't working, so this
+ *               is from odometry and the last sightings only. White = no target AND no camera.
+ * The top lines of the Driver Station show the same. The dashboard also shows what the camera reads of the target: the SDK's
  * whole-cluster range and bearing, then each of its tags.
  * vision/TargetTrackerDm turns the sightings into a spot on the field, which the bumpers use:
  * hold LB to keep the front (shooter side) pointed at the CELL while you drive, hold RB to drive
@@ -100,6 +112,9 @@ public class CameraTestTeleOpDm extends LinearOpMode {
     private double driverForwardHeading;
 
     private final HiveStateDm hive = new HiveStateDm();
+    private final ShotWindowDm shotWindow = new ShotWindowDm();
+    private IndicatorLightsDm lights;
+    private boolean goodShot;
     private Alliance alliance = Alliance.RED;
     /** null = automatic (our HIVE's up CELL); otherwise the CELL the driver picked. */
     private Cell override;
@@ -138,6 +153,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         shooter = new ShooterDm(hardwareMap);
         flowerGate = new FlowerGateDm(hardwareMap);
         camera = new TagCameraDm(hardwareMap);
+        lights = new IndicatorLightsDm(hardwareMap);
 
         recorder = new MatchRecorderDm("dm_camera_test", new BatteryDm(hardwareMap));
         lastGamepadId = gamepad1.getGamepadId();
@@ -167,6 +183,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
             dashboard.addLine("Camera Test [" + drive.name() + "] ready. D-pad Left/Right: alliance. Press PLAY.");
             dashboard.addLine("Start: " + alliance
                     + " -- robot against the wall, centered on the up HIVE, facing it.");
+            updateLights();
             hive.report(dashboard, alliance);
             reportTarget();
             tracker.report(dashboard, drive.pose());
@@ -194,6 +211,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
             updateDriving();
             drive.update();
             updateMechanisms();
+            updateLights();
             updateDashboard();
             recordLoop();
         }
@@ -203,6 +221,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         transport.stop();
         shooter.stop();
         flowerGate.stop();
+        lights.stop();
         recorder.setPhase("STOP");
         recorder.endLoop();
     }
@@ -244,6 +263,27 @@ public class CameraTestTeleOpDm extends LinearOpMode {
             recorder.event("target " + target);
             cell = target;
         }
+    }
+
+    /** The two driver lights, and the same at the top of the Driver Station. */
+    private void updateLights() {
+        Cell up = hive.up(alliance);
+        boolean target = tracker.hasTarget();
+        goodShot = shotWindow.good(tracker, drive.pose());
+
+        Color hiveColor = !target ? Color.OFF : cell == alliance.scoring ? Color.ORANGE : Color.AZURE;
+        lights.setHive(hiveColor, target && cell != up);
+
+        Color shotColor = !target ? (camera.working() ? Color.RED : Color.WHITE)
+                : goodShot ? Color.GREEN : Color.YELLOW;
+        lights.setShot(shotColor, target && !camera.working());
+        lights.update();
+
+        dashboard.addLine("UP: " + HiveStateDm.shortName(up)
+                + (up != null && hive.inferred(alliance) ? " (inferred)" : "")
+                + "   AIMING AT: " + (target ? HiveStateDm.shortName(cell) : "nothing")
+                + (override != null ? " (OVERRIDE)" : ""));
+        dashboard.addLine("SHOT: " + shotWindow.why() + (camera.working() ? "" : "   [CAMERA DOWN]"));
     }
 
     /** Pedro to the picked alliance's match start. INIT only: the robot isn't moving. */
@@ -388,6 +428,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
     }
 
     private void updateDashboard() {
+        lights.report(dashboard);
         hive.report(dashboard, alliance);
         reportTarget();
         tracker.report(dashboard, drive.pose());
@@ -439,6 +480,9 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         flowerGate.record(recorder);
         camera.record(recorder);
         hive.record(recorder);
+        lights.record(recorder);
+        recorder.put("good_shot", goodShot);
+        recorder.put("shot_why", shotWindow.why());
         recorder.put("alliance", alliance.toString());
         recorder.put("target_override", override == null ? "" : HiveStateDm.shortName(override));
         tracker.record(recorder, drive.pose());

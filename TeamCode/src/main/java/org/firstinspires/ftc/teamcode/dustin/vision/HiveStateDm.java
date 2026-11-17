@@ -21,7 +21,9 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *   - A change only counts after SWITCH_SIGHTINGS readings in a row agree, so one bad frame
  *     can't flip it.
  *
- * A HIVE not seen for STALE_MS keeps its last answer, marked stale.
+ * This is the tracked state of the field, not just the latest reading: with no tag in view
+ * (driving away to pick up pollen) each HIVE keeps its last answer, and only sightings change
+ * it. The dashboard says how long ago each HIVE was last seen.
  */
 @Configurable
 public class HiveStateDm {
@@ -30,7 +32,6 @@ public class HiveStateDm {
     public static double DOWN_MAX_HEIGHT_IN = 36;
     public static double BOTH_SEEN_MIN_GAP_IN = 5;
     public static int SWITCH_SIGHTINGS = 5;
-    public static double STALE_MS = 10000;
     /** Ignore cluster readings that found less than this percent of the CELL's four tags. */
     public static int MIN_CLUSTER_PCT = 25;
     public static double MAX_RANGE_IN = 120;
@@ -165,9 +166,15 @@ public class HiveStateDm {
         return up == null ? null : alliance.other(up);
     }
 
-    public boolean stale(Alliance alliance) {
+    /** Seconds since either CELL of this HIVE was last seen. Infinite if never. */
+    public double lastSeenSec(Alliance alliance) {
         Hive hive = hive(alliance);
-        return hive.lastSeenNanos == 0 || (System.nanoTime() - hive.lastSeenNanos) / 1e6 > STALE_MS;
+        return hive.lastSeenNanos == 0 ? Double.POSITIVE_INFINITY : (System.nanoTime() - hive.lastSeenNanos) / 1e9;
+    }
+
+    /** True while the answer for this HIVE came from one CELL only. */
+    public boolean inferred(Alliance alliance) {
+        return hive(alliance).inferred;
     }
 
     /** At the start, the robot faces its alliance's up CELL: take that as known. */
@@ -199,8 +206,10 @@ public class HiveStateDm {
             if (hive.up == null) {
                 dashboard.addData("Up", "not known yet");
             } else {
+                double seen = lastSeenSec(alliance);
                 dashboard.addData("Up", shortName(hive.up) + (hive.inferred ? " (inferred)" : "")
-                        + (stale(alliance) ? " (stale)" : ""));
+                        + (Double.isInfinite(seen) ? ", assumed" : seen < 1 ? ", in view"
+                        : String.format(", last seen %.0f s ago", seen)));
                 dashboard.addData("Down", shortName(alliance.other(hive.up)));
             }
             if (hive.candidate != null) {
