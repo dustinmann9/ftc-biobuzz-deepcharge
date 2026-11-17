@@ -10,6 +10,13 @@ is kept separate from the rest of the code.
       `tools/match_report.py` reads it. Deploying replaces whatever build is on the Control Hub;
       this branch includes all of master's OpModes, so nothing is lost.
 - [ ] Push `dustin-dev` to the fork as a backup (no PR).
+- [ ] **Camera warning.** The active configuration (`Biobuzz.xml`) still lists `Webcam 1`
+      (serial UC852), so the SDK posts "Unable to find webcam" at every startup (59 times on
+      11-14). It's a configuration issue, not code; `BioBuzz TeleOp (Dustin)` doesn't use the
+      camera. Keep two configurations and switch on the Driver Station: `Biobuzz` (with camera)
+      and one without it, for while the camera is off the robot. A standing warning hides new ones.
+- [ ] Save copies of the robot configurations (`/sdcard/FIRST/*.xml`) in this folder, so the
+      repo matches the robot and a lost or edited configuration can be restored.
 
 ## Hardware faults found in the 2026-11-14 competition logs
 
@@ -59,6 +66,12 @@ The Control Hub's own log (`/sdcard/robotControllerLog.txt`) showed both of thes
       by current gives the robot's real resistance, which shows a battery or connector going bad.
 
 ## Shooter redesign (after the mechanical work)
+
+Current state (2026-11-16): the flywheels are off the robot. The two shooter motors and gears are
+still there and spin an empty axle, so no balls can be shot. The code doesn't mind: the shooter
+still spins up and the recording still logs its RPM and power. But the shot dips and
+flywheel-vs-feed verdicts in the report mean nothing until flywheels are back, and `KV` / `KP`
+need retuning for the new flywheels anyway.
 
 Plan: two shooters, physically separate, each with its own motors and transport/gate, and a
 3D-printed chute with a servo-driven hood for a variable launch angle.
