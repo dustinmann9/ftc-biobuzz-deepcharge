@@ -32,7 +32,8 @@ import java.util.List;
  * camera reads of it: the SDK's whole-cluster range and bearing, then each of its tags.
  * vision/TargetTrackerDm turns the sightings into a spot on the field, which the bumpers use:
  * hold LB to keep the front (shooter side) pointed at the CELL while you drive, hold RB to drive
- * to the shooting spot (TargetTrackerDm.SHOT_RANGE_IN from the CELL, facing it). Let go of the
+ * to the shooting spot (TargetTrackerDm.SHOT_RANGE_IN from the CELL, facing it, within
+ * SHOT_HALF_WIDTH_DEG of the CELL's center line once ANCHOR_NOW has set one). Let go of the
  * bumper and the sticks take over again. Both keep working from odometry for a few seconds when
  * the CELL drops out of view. Tuning, and pose correction from the camera, are in Panels under
  * TargetTrackerDm.
