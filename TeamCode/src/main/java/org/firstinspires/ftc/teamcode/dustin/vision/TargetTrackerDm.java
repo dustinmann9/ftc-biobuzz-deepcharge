@@ -95,12 +95,15 @@ public class TargetTrackerDm {
     /**
      * Each CELL's straight-on heading, Cell order (RED_SCORING, RED_AUDIENCE, BLUE_AUDIENCE,
      * BLUE_SCORING): the robot's heading, degrees, when it faces the CELL head-on. Red starts
-     * facing its HIVE at 0, blue at 180 (Raj's autos; see PedroDriveDm). NaN = unknown:
+     * facing its HIVE at 90 (north), blue at 270 (see PedroDriveDm). NaN = unknown:
      * driveToShot() then fixes only the distance.
      */
-    public static double[] SHOT_HEADING_DEG = {0, 0, 180, 180};
-    /** The shooting spot's heading may be this many degrees either side of straight on. */
-    public static double SHOT_HALF_WIDTH_DEG = 5;
+    public static double[] SHOT_HEADING_DEG = {90, 90, 270, 270};
+    /**
+     * The shooting spot's heading may be this many degrees either side of straight on; R1 goes
+     * to the nearest such spot. 0 = always straight on. Widen once shots from an angle work.
+     */
+    public static double SHOT_HALF_WIDTH_DEG = 0;
     public static double DRIVE_P = 0.04;
     public static double DRIVE_KS = 0.06;
     public static double DRIVE_MAX_POWER = 0.5;

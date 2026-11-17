@@ -31,10 +31,13 @@ public class PedroDriveDm implements DriveTrainDm {
     public static double START_Y = 72;
     public static double START_HEADING_DEG = 0;
 
-    // The match starts, from Raj's autos (BiobuzzRedAuto / BiobuzzBlueAuto): touching the wall,
-    // centered on the HIVE, facing it. Field (0,0) and directions are Raj's: see BiobuzzRedAuto.
-    public static double RED_START_X = 9, RED_START_Y = 80, RED_START_HEADING_DEG = 0;
-    public static double BLUE_START_X = 135, BLUE_START_Y = 64, BLUE_START_HEADING_DEG = 180;
+    // The match starts: touching the wall, centered on the up HIVE, facing it. In the frame the
+    // Panels field draws: (0,0) bottom-left, +x right, +y up, heading 0 = facing right. Red starts
+    // on the bottom wall facing north, blue on the top wall facing south.
+    // Raj's autos use the same spots in a frame turned 90 degrees ((0,0) bottom-right, red at
+    // (9, 80) heading 0): ours = (144 - his y, his x), heading + 90.
+    public static double RED_START_X = 64, RED_START_Y = 9, RED_START_HEADING_DEG = 90;
+    public static double BLUE_START_X = 80, BLUE_START_Y = 135, BLUE_START_HEADING_DEG = 270;
 
     private final Follower follower;
     private final String startSource;
