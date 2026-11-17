@@ -6,7 +6,6 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
-import org.firstinspires.ftc.teamcode.dustin.drive.DriveTrainDm;
 import org.firstinspires.ftc.teamcode.dustin.drive.PedroDriveDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.BatteryDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.ButtonDm;
@@ -18,6 +17,7 @@ import org.firstinspires.ftc.teamcode.dustin.subsystems.ShooterDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm.Cell;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TransportDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
@@ -30,6 +30,12 @@ import java.util.List;
  *
  * Pick a CELL with the D-pad (works during INIT too, robot still). The dashboard shows what the
  * camera reads of it: the SDK's whole-cluster range and bearing, then each of its tags.
+ * vision/TargetTrackerDm turns the sightings into a spot on the field, which the bumpers use:
+ * hold LB to keep the front (shooter side) pointed at the CELL while you drive, hold RB to drive
+ * to the shooting spot (TargetTrackerDm.SHOT_RANGE_IN from the CELL, facing it). Let go of the
+ * bumper and the sticks take over again. Both keep working from odometry for a few seconds when
+ * the CELL drops out of view. Tuning, and pose correction from the camera, are in Panels under
+ * TargetTrackerDm.
  *
  * GAMEPAD 1 (everything):
  *   left stick        drive (field-centric by default)
@@ -39,8 +45,9 @@ import java.util.List;
  *   A                 make the way the robot faces now the new "forward"
  *   BACK              switch field-centric / robot-centric
  *   B                 hold to lock in place
- *   right bumper      toggle intake + transportLeft
- *   left bumper       hold: intake + transport all backwards (unjam)
+ *   left bumper  L1   hold: aim at the CELL (left stick still drives, right stick ignored)
+ *   right bumper R1   hold: drive to the shooting spot and aim (sticks ignored)
+ *   left stick click  toggle intake + transportLeft (no unjam in this OpMode)
  *   X (hold)          shoot: flywheel on + transportRight into it (+ intake on)
  *   right stick click flywheel on / off
  *   Y (hold)          flower gate down; let go = up
@@ -60,7 +67,7 @@ import java.util.List;
 @TeleOp(name = "Camera Test (Dustin)", group = "Dustin")
 public class CameraTestTeleOpDm extends LinearOpMode {
 
-    private DriveTrainDm drive;
+    private PedroDriveDm drive;
     private DashboardDm dashboard;
     private Gamepad pad;   // gamepad 1, everything
 
@@ -69,6 +76,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
     private ShooterDm shooter;
     private FlowerGateDm flowerGate;
     private TagCameraDm camera;
+    private final TargetTrackerDm tracker = new TargetTrackerDm();
 
     private MatchRecorderDm recorder;
     private int lastGamepadId;
@@ -80,6 +88,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
     private double driverForwardHeading;
 
     private Cell cell = Cell.RED_SCORING;
+    private boolean wasAtShot;
 
     // Must be ABOVE the buttons -- they register themselves while being created.
     private final ButtonDm.Group buttons = new ButtonDm.Group();
@@ -90,8 +99,9 @@ public class CameraTestTeleOpDm extends LinearOpMode {
     private final ButtonDm toggleCentric  = buttons.add(() -> pad.back);
     private final ButtonDm lockPosition   = buttons.add(() -> pad.b);
 
-    private final ButtonDm intakeOn       = buttons.toggle(() -> pad.right_bumper);
-    private final ButtonDm eject          = buttons.add(() -> pad.left_bumper);
+    private final ButtonDm aim            = buttons.add(() -> pad.left_bumper);
+    private final ButtonDm goToShot       = buttons.add(() -> pad.right_bumper);
+    private final ButtonDm intakeOn       = buttons.toggle(() -> pad.left_stick_button);
     private final ButtonDm shoot          = buttons.add(() -> pad.x);
     private final ButtonDm flywheel       = buttons.add(() -> pad.right_stick_button);
     private final ButtonDm flower         = buttons.add(() -> pad.y);
@@ -134,8 +144,10 @@ public class CameraTestTeleOpDm extends LinearOpMode {
             updateCell();
             drive.update();
             camera.update();
+            updateTracker();
             dashboard.addLine("Camera Test [" + drive.name() + "] ready. D-pad picks a CELL. Press PLAY.");
             reportTarget();
+            tracker.report(dashboard, drive.pose());
             camera.report(dashboard);
             drive.report(dashboard);
             dashboard.update();
@@ -152,9 +164,11 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         while (opModeIsActive()) {
             readGamepad();
             updateCell();
+            // Camera and tracker first, so this loop's driving uses this loop's sighting.
+            camera.update();
+            updateTracker();
             updateDriving();
             drive.update();
-            camera.update();
             updateMechanisms();
             updateDashboard();
             recordLoop();
@@ -187,6 +201,15 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         }
     }
 
+    /** Feeds the camera to the tracker, and applies its pose correction, if any, to Pedro. */
+    private void updateTracker() {
+        tracker.setCell(cell);
+        tracker.update(camera, drive.pose(), drive.turnRateDegS());
+        if (tracker.correctedPose() != null) {
+            drive.setPose(tracker.correctedPose());
+        }
+    }
+
     private void updateDriving() {
         if (toggleCentric.pressed()) {
             DriverSettingsDm.FIELD_CENTRIC = !DriverSettingsDm.FIELD_CENTRIC;   // same switch Panels shows
@@ -200,6 +223,23 @@ public class CameraTestTeleOpDm extends LinearOpMode {
             cmdForward = 0;
             cmdLeft = 0;
             cmdTurn = 0;
+            return;
+        }
+
+        double speed = DriverSettingsDm.NORMAL_SPEED;
+        if (slowMode.down()) {
+            speed = DriverSettingsDm.SLOW_SPEED;
+        } else if (turboMode.down()) {
+            speed = DriverSettingsDm.TURBO_SPEED;
+        }
+
+        if (goToShot.down()) {
+            // The tracker drives (its own speed limit, DRIVE_MAX_POWER); no target = stand still.
+            double[] powers = tracker.driveToShot(drive.pose(), drive.turnRateDegS());
+            cmdForward = powers[0];
+            cmdLeft = powers[1];
+            cmdTurn = powers[2];
+            drive.drive(cmdForward, cmdLeft, cmdTurn);
             return;
         }
 
@@ -221,16 +261,13 @@ public class CameraTestTeleOpDm extends LinearOpMode {
             left = robotLeft;
         }
 
-        double speed = DriverSettingsDm.NORMAL_SPEED;
-        if (slowMode.down()) {
-            speed = DriverSettingsDm.SLOW_SPEED;
-        } else if (turboMode.down()) {
-            speed = DriverSettingsDm.TURBO_SPEED;
-        }
-
         cmdForward = forward * speed;
         cmdLeft = left * speed;
         cmdTurn = turn * speed;
+        if (aim.down() && tracker.hasTarget()) {
+            // The tracker turns; the driver still moves. No target: the right stick turns as usual.
+            cmdTurn = tracker.turnToTarget(drive.pose(), drive.turnRateDegS());
+        }
         drive.drive(cmdForward, cmdLeft, cmdTurn);
     }
 
@@ -242,18 +279,11 @@ public class CameraTestTeleOpDm extends LinearOpMode {
             intakeOn.setOn(true);
         }
 
-        if (eject.down()) {
-            // Unjam wins and lasts only while held; the toggle is left alone, so letting go
-            // puts things back to what they were doing.
-            intake.setState(IntakeDm.State.EJECT);
-            transport.setState(TransportDm.State.REVERSE);
-        } else {
-            intake.setState(intakeOn.isOn() ? IntakeDm.State.INTAKE : IntakeDm.State.OFF);
-            // transportLeft carries balls in with the intake; transportRight only feeds the
-            // flywheel, while X is held.
-            transport.setSides(intakeOn.isOn() ? TransportDm.State.FEED : TransportDm.State.OFF,
-                    shoot.down() ? TransportDm.State.FEED : TransportDm.State.OFF);
-        }
+        intake.setState(intakeOn.isOn() ? IntakeDm.State.INTAKE : IntakeDm.State.OFF);
+        // transportLeft carries balls in with the intake; transportRight only feeds the
+        // flywheel, while X is held.
+        transport.setSides(intakeOn.isOn() ? TransportDm.State.FEED : TransportDm.State.OFF,
+                shoot.down() ? TransportDm.State.FEED : TransportDm.State.OFF);
 
         if (flywheel.pressed() && !shoot.down()) {
             shooter.setSpinning(!shooter.isSpinning());
@@ -307,10 +337,13 @@ public class CameraTestTeleOpDm extends LinearOpMode {
 
     private void updateDashboard() {
         reportTarget();
+        tracker.report(dashboard, drive.pose());
         camera.report(dashboard);
 
         dashboard.section("DRIVE: " + drive.name());
         dashboard.addData("Mode", lockPosition.down() ? "LOCKED"
+                : goToShot.down() ? (tracker.hasTarget() ? "DRIVING TO SHOT" : "DRIVE TO SHOT: no target")
+                : aim.down() ? (tracker.hasTarget() ? "AIMING" : "AIM: no target, right stick turns")
                 : DriverSettingsDm.FIELD_CENTRIC ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
         dashboard.addData("Speed", slowMode.down() ? "SLOW" : turboMode.down() ? "TURBO" : "NORMAL");
         if (DriverSettingsDm.ALLOW_BROWSER_GAMEPAD) {
@@ -341,7 +374,9 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         recorder.put("cmd_left", running ? cmdLeft : null);
         recorder.put("cmd_turn", running ? cmdTurn : null);
         recorder.put("drive_mode", !running ? null : lockPosition.down() ? "LOCKED"
+                : goToShot.down() ? "TO_SHOT" : aim.down() ? "AIM"
                 : DriverSettingsDm.FIELD_CENTRIC ? "FIELD" : "ROBOT");
+        recorder.put("turn_rate_deg_s", drive.turnRateDegS());
         recorder.put("speed_mode", !running ? null
                 : slowMode.down() ? "SLOW" : turboMode.down() ? "TURBO" : "NORMAL");
         drive.record(recorder);
@@ -350,6 +385,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         shooter.record(recorder);
         flowerGate.record(recorder);
         camera.record(recorder);
+        tracker.record(recorder, drive.pose());
         recordTarget();
 
         int gamepadId = gamepad1.getGamepadId();
@@ -359,8 +395,11 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         }
         if (running) {
             eventIf(intakeOn.pressed(), intakeOn.isOn() ? "intake on" : "intake off");
-            eventIf(eject.pressed(), "eject start");
-            eventIf(eject.released(), "eject end");
+            eventIf(aim.pressed(), "aim start");
+            eventIf(aim.released(), "aim end");
+            eventIf(goToShot.pressed(), "drive to shot start");
+            eventIf(goToShot.released(), "drive to shot end");
+            eventIf(goToShot.down() && tracker.atShot(drive.pose()) && !wasAtShot, "at shot");
             eventIf(flywheel.pressed(), "flywheel toggled");
             eventIf(shoot.pressed(), "shoot start");
             eventIf(shoot.released(), "shoot end");
@@ -371,6 +410,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
             eventIf(flower.pressed(), "flower gate down");
             eventIf(flower.released(), "flower gate up");
         }
+        wasAtShot = goToShot.down() && tracker.atShot(drive.pose());
         recorder.endLoop();
     }
 
@@ -422,6 +462,7 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         if (g.dpad_down) held.append("DD ");
         if (g.dpad_left) held.append("DL ");
         if (g.dpad_right) held.append("DR ");
+        if (g.left_stick_button) held.append("LS ");
         if (g.right_stick_button) held.append("RS ");
         if (g.back) held.append("BACK ");
         if (g.start) held.append("START ");

@@ -64,6 +64,21 @@ public class PedroDriveDm implements DriveTrainDm {
         return follower.pose().heading();
     }
 
+    /** Pedro's pose as of the last update(): inches, heading in radians. */
+    public Pose pose() {
+        return follower.pose();
+    }
+
+    /** Moves Pedro's idea of where the robot is (e.g. a camera correction). */
+    public void setPose(Pose pose) {
+        follower.setPose(pose);
+    }
+
+    /** How fast the robot is turning, deg/s, counter-clockwise positive. */
+    public double turnRateDegS() {
+        return Math.toDegrees(follower.velocity().omega);
+    }
+
     @Override
     public void update() {
         follower.update();
