@@ -91,10 +91,10 @@ public class TagCameraDm implements SubsystemDm {
     /** Lens above the floor, inches. */
     public static double CAMERA_HEIGHT_IN = 14;
     /**
-     * How far the camera is tilted up, degrees. Not measured yet. To calibrate: hold a tag at a
-     * known height and change this until "height" in the camera test matches.
+     * How far the camera is tilted up, degrees (about 45 by eye, 2026-11-16). To fine-tune:
+     * hold a tag at a known height and change this until "height" in the camera test matches.
      */
-    public static double CAMERA_PITCH_UP_DEG = 0;
+    public static double CAMERA_PITCH_UP_DEG = 45;
 
     /** The four CELLs, with the names the SDK's BioBuzz tag library gives their clusters. */
     public enum Cell {
