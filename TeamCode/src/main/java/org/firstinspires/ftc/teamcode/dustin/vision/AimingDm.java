@@ -1,0 +1,246 @@
+package org.firstinspires.ftc.teamcode.dustin.vision;
+
+import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.teamcode.dustin.drive.DriveTrainDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.IndicatorLightsDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.IndicatorLightsDm.Color;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm.Cell;
+import org.firstinspires.ftc.teamcode.dustin.vision.HiveStateDm.Alliance;
+import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Everything the TeleOps need from the camera, in one place: the camera, which CELL of each HIVE
+ * is up (HiveStateDm), where the target is and how to aim at it (TargetTrackerDm), whether a
+ * shot is good (ShotWindowDm), and the driver lights (IndicatorLightsDm).
+ *
+ * The OpMode decides the buttons; this class decides what they mean:
+ *   pickAlliance()        INIT only: alliance, and its match start pose
+ *   overrideNext/Off()    aim at a chosen CELL instead of our up CELL, or go back to automatic
+ *   turnPower()           L1: turn power that points the front at the target (null = no target,
+ *                         let the driver turn)
+ *   driveToShotPowers()   R1: powers that drive to the shooting spot
+ *
+ * No camera (unplugged, or TagCameraDm.ENABLED off): no target, so L1/R1 do nothing and the
+ * driver drives as usual; everything is still recorded.
+ *
+ * Call order each loop: update() before driving (so driving uses this loop's sighting), then
+ * updateLights() and report()/record().
+ */
+public class AimingDm {
+
+    private final TagCameraDm camera;
+    private final HiveStateDm hive = new HiveStateDm();
+    private final TargetTrackerDm tracker = new TargetTrackerDm();
+    private final ShotWindowDm shotWindow = new ShotWindowDm();
+    private final IndicatorLightsDm lights;
+
+    private Alliance alliance = Alliance.RED;
+    /** null = automatic (our HIVE's up CELL); otherwise the CELL the driver picked. */
+    private Cell override;
+    /** The CELL being aimed at. */
+    private Cell cell = Cell.RED_SCORING;
+    private boolean goodShot;
+    private final List<String> events = new ArrayList<>();
+
+    public AimingDm(HardwareMap hardwareMap) {
+        camera = new TagCameraDm(hardwareMap);
+        lights = new IndicatorLightsDm(hardwareMap);
+    }
+
+    public Alliance alliance() {
+        return alliance;
+    }
+
+    /** Start of INIT: Pedro to our match start, and start learning where the CELLs are. */
+    public void startInit(DriveTrainDm drive) {
+        drive.setMatchStart(alliance == Alliance.BLUE);
+        events.add("start pose " + alliance);
+        tracker.startLearning();   // sightings from an old start pose don't count
+    }
+
+    /** INIT only: changes the alliance and moves Pedro to its match start. */
+    public void pickAlliance(Alliance picked, DriveTrainDm drive) {
+        if (picked != alliance) {
+            alliance = picked;
+            override = null;
+            startInit(drive);
+        }
+    }
+
+    /** At PLAY: what was learned in INIT becomes the CELLs' field spots. */
+    public void finishInit() {
+        tracker.finishLearning();
+    }
+
+    /** Override: SCORING, then AUDIENCE, then SCORING... */
+    public void overrideNext() {
+        override = override == alliance.scoring ? alliance.audience : alliance.scoring;
+        events.add("target override " + HiveStateDm.shortName(override));
+    }
+
+    public void overrideOff() {
+        if (override != null) {
+            override = null;
+            events.add("target automatic");
+        }
+    }
+
+    /** Camera, HIVE state, target choice, tracker, and the tracker's pose correction to Pedro. */
+    public void update(DriveTrainDm drive) {
+        camera.update();
+        hive.update(camera);
+
+        Cell target = override;
+        if (target == null) {
+            target = hive.up(alliance);
+        }
+        if (target == null) {
+            // Not known yet: whichever of ours is in view, else SCORING.
+            target = camera.cluster(alliance.audience) != null && camera.cluster(alliance.scoring) == null
+                    ? alliance.audience : alliance.scoring;
+        }
+        if (target != cell) {
+            events.add("target " + target);
+            cell = target;
+        }
+
+        tracker.setCell(cell);
+        tracker.update(camera, drive.pose(), drive.turnRateDegS());
+        if (tracker.correctedPose() != null) {
+            drive.setPose(tracker.correctedPose());
+        }
+    }
+
+    public boolean hasTarget() {
+        return tracker.hasTarget();
+    }
+
+    /** L1: turn power toward the target, or null when there's none (the driver turns). */
+    public Double turnPower(DriveTrainDm drive) {
+        return tracker.hasTarget() ? tracker.turnToTarget(drive.pose(), drive.turnRateDegS()) : null;
+    }
+
+    /** R1: {forward, left, turn} to the shooting spot; all 0 without a target. */
+    public double[] driveToShotPowers(DriveTrainDm drive) {
+        return tracker.driveToShot(drive.pose(), drive.turnRateDegS());
+    }
+
+    public boolean atShot(DriveTrainDm drive) {
+        return tracker.atShot(drive.pose());
+    }
+
+    public String aimSource() {
+        return tracker.aimSource();
+    }
+
+    public boolean goodShot() {
+        return goodShot;
+    }
+
+    /**
+     * The two driver lights, and the same as the top two lines of the dashboard. HIVE light:
+     * color = the CELL aimed at (orange SCORING, azure AUDIENCE), blinking when it isn't our
+     * known up CELL, off = no target. SHOT light: green good shot, yellow target but not yet,
+     * red no target, blinking = camera down (odometry only), white = no target and no camera.
+     */
+    public void updateLights(DriveTrainDm drive, DashboardDm dashboard) {
+        Cell up = hive.up(alliance);
+        boolean target = tracker.hasTarget();
+        goodShot = shotWindow.good(tracker, drive.pose());
+
+        Color hiveColor = !target ? Color.OFF : cell == alliance.scoring ? Color.ORANGE : Color.AZURE;
+        lights.setHive(hiveColor, target && cell != up);
+        Color shotColor = !target ? (camera.working() ? Color.RED : Color.WHITE)
+                : goodShot ? Color.GREEN : Color.YELLOW;
+        lights.setShot(shotColor, target && !camera.working());
+        lights.update();
+
+        dashboard.addLine("UP: " + HiveStateDm.shortName(up)
+                + (up != null && hive.inferred(alliance) ? " (inferred)" : "")
+                + "   AIMING AT: " + (target ? HiveStateDm.shortName(cell) : "nothing")
+                + (override != null ? " (OVERRIDE)" : ""));
+        dashboard.addLine("SHOT: " + shotWindow.why() + (camera.working() ? "" : "   [CAMERA DOWN]"));
+    }
+
+    /** All the vision sections of the dashboard. */
+    public void report(DashboardDm dashboard, DriveTrainDm drive) {
+        lights.report(dashboard);
+        hive.report(dashboard, alliance);
+        reportTarget(dashboard);
+        tracker.report(dashboard, drive.pose());
+        camera.report(dashboard);
+    }
+
+    /** What the camera reads of the target CELL: the whole cluster, then each tag. */
+    private void reportTarget(DashboardDm dashboard) {
+        dashboard.section("TARGET: " + cell.sdkName + " (tags " + cell.ids() + ")"
+                + (override == null ? ", automatic: our up CELL" : ", OVERRIDE (D-pad Down = automatic)"));
+        if (!camera.working()) {
+            dashboard.addData("Camera", "NOT WORKING" + (camera.problem().isEmpty() ? "" : ": " + camera.problem()));
+        }
+        AprilTagClusterDetection cluster = camera.cluster(cell);
+        if (cluster == null || cluster.ftcPose == null) {
+            dashboard.addData("Cluster", "not in view");
+        } else {
+            TagCameraDm.FromRobot robot = TagCameraDm.fromRobot(cluster);
+            dashboard.addData("Cluster range / bearing", round1(cluster.ftcPose.range) + " in, "
+                    + round1(cluster.ftcPose.bearing) + " deg (camera)");
+            dashboard.addData("From robot center", round1(robot.rangeIn) + " in on the floor, "
+                    + round1(robot.bearingDeg) + " deg, height " + round1(robot.heightIn) + " in");
+            dashboard.addData("Cluster found", cluster.percentClusterFound + "%, "
+                    + Math.round(TagCameraDm.ageMs(cluster)) + " ms old");
+        }
+        for (AprilTagSingleDetection tag : camera.tags(cell)) {
+            if (tag.ftcPose != null) {
+                dashboard.addData("Tag " + tag.id, round1(tag.ftcPose.range) + " in, "
+                        + round1(tag.ftcPose.bearing) + " deg, conf " + Math.round(tag.decisionMargin));
+            }
+        }
+    }
+
+    /** Every vision column of the recording, and this loop's events. */
+    public void record(MatchRecorderDm recorder, DriveTrainDm drive) {
+        camera.record(recorder);
+        hive.record(recorder);
+        lights.record(recorder);
+        recorder.put("alliance", alliance.toString());
+        recorder.put("target_override", override == null ? "" : HiveStateDm.shortName(override));
+        recorder.put("good_shot", goodShot);
+        recorder.put("shot_why", shotWindow.why());
+        tracker.record(recorder, drive.pose());
+
+        AprilTagClusterDetection cluster = camera.cluster(cell);
+        boolean seen = cluster != null && cluster.ftcPose != null;
+        TagCameraDm.FromRobot robot = seen ? TagCameraDm.fromRobot(cluster) : null;
+        recorder.put("target_cell", cell.toString());
+        recorder.put("target_cluster_range", seen ? cluster.ftcPose.range : null);
+        recorder.put("target_cluster_bearing", seen ? cluster.ftcPose.bearing : null);
+        recorder.put("target_cluster_pct", seen ? cluster.percentClusterFound : null);
+        recorder.put("target_cluster_age_ms", seen ? TagCameraDm.ageMs(cluster) : null);
+        recorder.put("target_robot_range", robot == null ? null : robot.rangeIn);
+        recorder.put("target_robot_bearing", robot == null ? null : robot.bearingDeg);
+        recorder.put("target_height", robot == null ? null : robot.heightIn);
+
+        for (String event : events) {
+            recorder.event(event);
+        }
+        events.clear();
+    }
+
+    public void stop() {
+        lights.stop();
+        camera.stop();
+    }
+
+    private static double round1(double value) {
+        return Math.round(value * 10) / 10.0;
+    }
+}

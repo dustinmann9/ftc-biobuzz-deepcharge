@@ -158,6 +158,10 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         lights = new IndicatorLightsDm(hardwareMap);
 
         recorder = new MatchRecorderDm("dm_camera_test", new BatteryDm(hardwareMap));
+        recorder.watchSettings(DriverSettingsDm.class, PedroDriveDm.class, IntakeDm.class,
+                TransportDm.class, ShooterDm.class, FlowerGateDm.class, TagCameraDm.class,
+                TargetTrackerDm.class, HiveStateDm.class, ShotWindowDm.class,
+                IndicatorLightsDm.class, MatchRecorderDm.class);
         lastGamepadId = gamepad1.getGamepadId();
         try {
             runRecorded();

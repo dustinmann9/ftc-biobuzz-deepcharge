@@ -10,11 +10,19 @@ import org.firstinspires.ftc.teamcode.dustin.drive.DriveTrainDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.BatteryDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.ButtonDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
+import org.firstinspires.ftc.teamcode.dustin.drive.PedroDriveDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.LogDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.FlowerGateDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.IndicatorLightsDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.IntakeDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.ShooterDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TransportDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.AimingDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.HiveStateDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.ShotWindowDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
 
 /**
  * Everything both BioBuzz TeleOps share: controls, field-centric math, mechanisms, dashboard.
@@ -33,7 +41,19 @@ import org.firstinspires.ftc.teamcode.dustin.subsystems.TransportDm;
  *   A                 make the way the robot faces now the new "forward"
  *   BACK              switch field-centric / robot-centric
  *   B                 hold to lock in place (Pedro: holds position; backup: brakes)
- *   Y                 backup only: switch velocity / raw power (needs drive encoders!)
+ *   L1 (left bumper)  hold: aim at the target CELL (left stick still drives). From the camera
+ *                     when the tag is in view, from odometry when it isn't; no target = the
+ *                     right stick turns as usual
+ *   R1 (right bumper) hold: drive to the shooting spot and aim (sticks ignored); let go to stop
+ *   D-pad Left/Right  INIT only: alliance BLUE / RED, and its match start pose
+ *   D-pad Up          target override: SCORING, press again for AUDIENCE...
+ *   D-pad Down        target back to automatic (our HIVE's up CELL)
+ *   Y                 unused
+ *
+ * START: in INIT, pick the alliance and put the robot at its start (against the wall, centered on
+ * the up HIVE, facing it), and keep it still: the camera learns where the CELLs are from there.
+ * Camera, HIVE state, target, lights: vision/AimingDm (the same as "Camera Test (Dustin)").
+ * No camera: no target, L1/R1 do nothing, the TeleOp drives as before.
  *
  * OPERATOR -- gamepad 2:
  *   right bumper      toggle intake + transportLeft (press on / press off): balls come in
@@ -49,8 +69,10 @@ import org.firstinspires.ftc.teamcode.dustin.subsystems.TransportDm;
  *
  * Brake/coast is START_IN_BRAKE_MODE in Panels (DirectMecanumDrive).
  *
- * Every loop, from INIT to STOP, is written to /sdcard/FIRST/analysis/teleop_*.csv by
- * MatchRecorder: both gamepads, the drive command, pose, and every mechanism.
+ * Every loop, from INIT to STOP, is written to /sdcard/FIRST/analysis/dm_teleop_*.csv by
+ * MatchRecorderDm: both gamepads, the drive command, pose, every mechanism, and everything the
+ * camera and tracker saw and decided. The settings go next to it (_settings.txt), and events
+ * plus a snapshot every 2 s go to the robot log too (adb logcat -s DeepCharge).
  */
 public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
 
@@ -66,6 +88,9 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
     private TransportDm transport;
     private ShooterDm shooter;
     private FlowerGateDm flowerGate;
+    private AimingDm aiming;
+    private boolean running;
+    private boolean wasAtShot;
 
     private MatchRecorderDm recorder;
     private int lastGamepadId;
@@ -84,7 +109,12 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
     private final ButtonDm resetForward   = buttons.add(() -> pad.a);
     private final ButtonDm toggleCentric  = buttons.add(() -> pad.back);
     private final ButtonDm lockPosition   = buttons.add(() -> pad.b);
-    private final ButtonDm velocityMode   = buttons.add(() -> pad.y);
+    private final ButtonDm aim            = buttons.add(() -> pad.left_bumper);
+    private final ButtonDm goToShot       = buttons.add(() -> pad.right_bumper);
+    private final ButtonDm pickBlue       = buttons.add(() -> pad.dpad_left);
+    private final ButtonDm pickRed        = buttons.add(() -> pad.dpad_right);
+    private final ButtonDm overrideNext   = buttons.add(() -> pad.dpad_up);
+    private final ButtonDm overrideOff    = buttons.add(() -> pad.dpad_down);
 
     private final ButtonDm intakeOn       = buttons.toggle(() -> operator.right_bumper);
     private final ButtonDm eject          = buttons.add(() -> operator.left_bumper);
@@ -102,9 +132,16 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         transport = new TransportDm(hardwareMap);
         shooter = new ShooterDm(hardwareMap);
         flowerGate = new FlowerGateDm(hardwareMap);
+        aiming = new AimingDm(hardwareMap);
+        logHardware();
 
         recorder = new MatchRecorderDm("dm_teleop_" + drive.name().toLowerCase().replaceAll("[^a-z]+", "_")
                 .replaceAll("_$", ""), new BatteryDm(hardwareMap));
+        recorder.watchSettings(DriverSettingsDm.class, PedroDriveDm.class, IntakeDm.class,
+                TransportDm.class, ShooterDm.class, FlowerGateDm.class, TagCameraDm.class,
+                TargetTrackerDm.class, HiveStateDm.class, ShotWindowDm.class,
+                IndicatorLightsDm.class, MatchRecorderDm.class);
+        LogDm.info("OpMode %s INIT", getClass().getSimpleName());
         lastGamepadId = gamepad1.getGamepadId();
         lastOperatorId = gamepad2.getGamepadId();
         try {
@@ -115,15 +152,40 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             recorder.endLoop();
             throw e;
         } finally {
+            aiming.stop();
             recorder.close();
+            LogDm.info("OpMode %s ended", getClass().getSimpleName());
         }
     }
 
+    /** Every device in the robot configuration, to the robot log: shows what this run had. */
+    private void logHardware() {
+        StringBuilder devices = new StringBuilder();
+        for (com.qualcomm.robotcore.hardware.HardwareDevice device
+                : hardwareMap.getAll(com.qualcomm.robotcore.hardware.HardwareDevice.class)) {
+            devices.append(hardwareMap.getNamesOf(device)).append(' ');
+        }
+        LogDm.info("hardware: %s", devices.toString().trim());
+    }
+
     private void runRecorded() {
-        // INIT: keep the sensors running so heading/pose are live before PLAY.
+        // INIT: sensors and camera live, the D-pad picks the alliance, nothing moves.
+        aiming.startInit(drive);
         while (opModeInInit()) {
+            readGamepad();
+            intakeOn.setOn(false);   // an operator tap during INIT mustn't start the intake at PLAY
             drive.update();
-            dashboard.addLine("BioBuzz TeleOp [" + drive.name() + "] ready. Press PLAY.");
+            if (pickBlue.pressed()) {
+                aiming.pickAlliance(HiveStateDm.Alliance.BLUE, drive);
+            } else if (pickRed.pressed()) {
+                aiming.pickAlliance(HiveStateDm.Alliance.RED, drive);
+            }
+            updateTarget();
+            dashboard.addLine("BioBuzz TeleOp [" + drive.name() + "] ready. D-pad Left/Right: alliance "
+                    + aiming.alliance() + ". Press PLAY.");
+            dashboard.addLine("Robot against the wall, centered on the up HIVE, facing it, and still.");
+            aiming.updateLights(drive, dashboard);
+            aiming.report(dashboard, drive);
             drive.report(dashboard);
             dashboard.update();
             recordLoop();
@@ -132,14 +194,19 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             return;
         }
 
+        aiming.finishInit();
         recorder.setPhase("RUN");
+        running = true;
         driverForwardHeading = drive.heading();
 
         while (opModeIsActive()) {
             readGamepad();
+            // Camera and tracker first, so this loop's driving uses this loop's sighting.
+            updateTarget();
             updateDriving();
             drive.update();
             updateMechanisms();
+            aiming.updateLights(drive, dashboard);
             updateDashboard();
             recordLoop();
         }
@@ -151,6 +218,16 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         flowerGate.stop();
         recorder.setPhase("STOP");
         recorder.endLoop();
+    }
+
+    /** Camera, HIVE state and target, and the override buttons. */
+    private void updateTarget() {
+        if (overrideNext.pressed()) {
+            aiming.overrideNext();
+        } else if (overrideOff.pressed()) {
+            aiming.overrideOff();
+        }
+        aiming.update(drive);
     }
 
     /** Reads the gamepads once, so everything below sees the same thing. */
@@ -167,15 +244,21 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         if (resetForward.pressed()) {
             driverForwardHeading = drive.heading();
         }
-        if (velocityMode.pressed()) {
-            drive.toggleVelocityMode();
-        }
-
         if (lockPosition.down()) {
             drive.lock(lockPosition.pressed());
             cmdForward = 0;
             cmdLeft = 0;
             cmdTurn = 0;
+            return;
+        }
+
+        if (goToShot.down()) {
+            // Aiming drives (TargetTrackerDm.DRIVE_MAX_POWER); no target = stand still.
+            double[] powers = aiming.driveToShotPowers(drive);
+            cmdForward = powers[0];
+            cmdLeft = powers[1];
+            cmdTurn = powers[2];
+            drive.drive(cmdForward, cmdLeft, cmdTurn);
             return;
         }
 
@@ -207,6 +290,10 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         cmdForward = forward * speed;
         cmdLeft = left * speed;
         cmdTurn = turn * speed;
+        Double aimTurn = aim.down() ? aiming.turnPower(drive) : null;
+        if (aimTurn != null) {
+            cmdTurn = aimTurn;   // aiming turns; the driver still moves
+        }
         drive.drive(cmdForward, cmdLeft, cmdTurn);
     }
 
@@ -251,6 +338,9 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
     private void updateDashboard() {
         dashboard.section("DRIVE: " + drive.name());
         dashboard.addData("Mode", lockPosition.down() ? "LOCKED"
+                : goToShot.down() ? (aiming.hasTarget() ? "DRIVING TO SHOT" : "DRIVE TO SHOT: no target")
+                : aim.down() ? (aiming.hasTarget() ? "AIMING from " + aiming.aimSource()
+                        : "AIM: no target, right stick turns")
                 : DriverSettingsDm.FIELD_CENTRIC ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
         dashboard.addData("Speed", slowMode.down() ? "SLOW" : turboMode.down() ? "TURBO" : "NORMAL");
         if (DriverSettingsDm.ALLOW_BROWSER_GAMEPAD) {
@@ -262,6 +352,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         transport.report(dashboard);
         shooter.report(dashboard);
         flowerGate.report(dashboard);
+        aiming.report(dashboard, drive);
 
         dashboard.update();
     }
@@ -281,17 +372,18 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         recorder.put("gamepad_id", gamepad1.getGamepadId());
         recorder.put("gamepad_timestamp", gamepad1.timestamp);
         recordGamepad("raw", gamepad1);
-        recordGamepad("merged", pad);   // null until PLAY, when readGamepad() first runs
+        recordGamepad("merged", pad);
         recorder.put("operator_id", gamepad2.getGamepadId());
         recorder.put("operator_timestamp", gamepad2.timestamp);
         recordGamepad("operator", gamepad2);
 
-        boolean running = pad != null;
         recorder.put("cmd_forward", running ? cmdForward : null);
         recorder.put("cmd_left", running ? cmdLeft : null);
         recorder.put("cmd_turn", running ? cmdTurn : null);
         recorder.put("drive_mode", !running ? null : lockPosition.down() ? "LOCKED"
+                : goToShot.down() ? "TO_SHOT" : aim.down() ? "AIM"
                 : DriverSettingsDm.FIELD_CENTRIC ? "FIELD" : "ROBOT");
+        recorder.put("turn_rate_deg_s", drive.turnRateDegS());
         recorder.put("speed_mode", !running ? null
                 : slowMode.down() ? "SLOW" : turboMode.down() ? "TURBO" : "NORMAL");
         drive.record(recorder);
@@ -299,6 +391,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         transport.record(recorder);
         shooter.record(recorder);
         flowerGate.record(recorder);
+        aiming.record(recorder, drive);
 
         int gamepadId = gamepad1.getGamepadId();
         if (gamepadId != lastGamepadId) {
@@ -322,7 +415,13 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             eventIf(lockPosition.released(), "unlock");
             eventIf(resetForward.pressed(), "reset forward");
             eventIf(toggleCentric.pressed(), DriverSettingsDm.FIELD_CENTRIC ? "field-centric" : "robot-centric");
-            eventIf(velocityMode.pressed(), "velocity mode toggled");
+            eventIf(aim.pressed(), "aim start");
+            eventIf(aim.released(), "aim end");
+            eventIf(goToShot.pressed(), "drive to shot start");
+            eventIf(goToShot.released(), "drive to shot end");
+            boolean atShot = goToShot.down() && aiming.atShot(drive);
+            eventIf(atShot && !wasAtShot, "at shot");
+            wasAtShot = atShot;
             eventIf(flower.pressed(), "flower gate down");
             eventIf(flower.released(), "flower gate up");
         }

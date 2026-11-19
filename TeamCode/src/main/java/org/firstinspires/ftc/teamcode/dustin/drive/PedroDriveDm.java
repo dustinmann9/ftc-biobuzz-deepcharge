@@ -39,8 +39,16 @@ public class PedroDriveDm implements DriveTrainDm {
     public static double RED_START_X = 64, RED_START_Y = 9, RED_START_HEADING_DEG = 90;
     public static double BLUE_START_X = 80, BLUE_START_Y = 135, BLUE_START_HEADING_DEG = 270;
 
+    /**
+     * A pose change bigger than this in one loop, not made by setPose(), is recorded as a pose
+     * jump: a slipping or bouncing odometry pod, a Pinpoint glitch, or a hit. Inches / degrees.
+     */
+    public static double POSE_JUMP_IN = 3;
+    public static double HEADING_JUMP_DEG = 20;
+
     private final Follower follower;
     private final String startSource;
+    private Pose lastRecordedPose;   // null = don't check the next loop for a jump
 
     public PedroDriveDm(HardwareMap hardwareMap) {
         follower = ConstantsDm.create(hardwareMap);
@@ -73,23 +81,29 @@ public class PedroDriveDm implements DriveTrainDm {
     }
 
     /** Pedro's pose as of the last update(): inches, heading in radians. */
+    @Override
     public Pose pose() {
         return follower.pose();
     }
 
     /** Puts Pedro at the red or blue match start (RED_START_* / BLUE_START_*). */
+    @Override
     public void setMatchStart(boolean blue) {
+        lastRecordedPose = null;
         follower.setPose(blue
                 ? new Pose(BLUE_START_X, BLUE_START_Y, Math.toRadians(BLUE_START_HEADING_DEG))
                 : new Pose(RED_START_X, RED_START_Y, Math.toRadians(RED_START_HEADING_DEG)));
     }
 
     /** Moves Pedro's idea of where the robot is (e.g. a camera correction). */
+    @Override
     public void setPose(Pose pose) {
+        lastRecordedPose = null;   // a deliberate move, not a jump
         follower.setPose(pose);
     }
 
     /** How fast the robot is turning, deg/s, counter-clockwise positive. */
+    @Override
     public double turnRateDegS() {
         return Math.toDegrees(follower.velocity().omega);
     }
@@ -114,6 +128,15 @@ public class PedroDriveDm implements DriveTrainDm {
     @Override
     public void record(MatchRecorderDm recorder) {
         Pose pose = follower.pose();
+        if (lastRecordedPose != null) {
+            double moved = Math.hypot(pose.x() - lastRecordedPose.x(), pose.y() - lastRecordedPose.y());
+            double turned = Math.abs(Math.toDegrees(Math.atan2(Math.sin(pose.heading() - lastRecordedPose.heading()),
+                    Math.cos(pose.heading() - lastRecordedPose.heading()))));
+            if (moved > POSE_JUMP_IN || turned > HEADING_JUMP_DEG) {
+                recorder.event(String.format("POSE JUMP %.1f in, %.1f deg in one loop", moved, turned));
+            }
+        }
+        lastRecordedPose = pose;
         recorder.put("x", pose.x());
         recorder.put("y", pose.y());
         recorder.put("heading_deg", Math.toDegrees(pose.heading()));

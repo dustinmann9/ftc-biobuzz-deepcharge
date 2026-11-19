@@ -243,18 +243,47 @@ def report_inputs(rows):
             if override_run >= MISMATCH_LOOPS:
                 overridden += 1
             pushed_no_drive = (max(abs(v) for v in raw) > 0.3 and max(abs(v) for v in cmd) < 0.01
-                               and r.get("drive_mode") != "LOCKED")
+                               and r.get("drive_mode") not in ("LOCKED", "TO_SHOT"))
             stuck_run = stuck_run + 1 if pushed_no_drive else 0
             if stuck_run >= MISMATCH_LOOPS:
                 stuck += 1
         if overridden:
             notes.append(f"{overridden} loops where the Panels browser gamepad overrode the driver's sticks")
         if stuck:
-            notes.append(f"{stuck} loops with a stick pushed but no drive command (not locked)")
+            notes.append(f"{stuck} loops with a stick pushed but no drive command (not locked or driving to the shot)")
     if notes:
         section("Inputs / errors")
         for note in notes:
             print(f"    {note}")
+
+
+WARNING_EVENTS = ("CRASH", "LOOP STALL", "POSE JUMP", "BATTERY LOW", "SHOOTER ENCODER FAULT",
+                  "camera:", "gamepad1 id", "gamepad2 id")
+INFO_EVENTS = ("setting ", "auto-anchor", "hive", "target ", "start pose")
+
+
+def report_events(rows):
+    """Warnings the robot flagged by itself, and settings changes, HIVE tips and target changes."""
+    warnings, info = [], []
+    for r in rows:
+        for event in (r.get("events") or "").split(" | "):
+            if any(event.startswith(w) for w in WARNING_EVENTS):
+                warnings.append((seconds(r), event))
+            elif any(k in event for k in INFO_EVENTS):
+                info.append((seconds(r), event))
+    section("Flagged by the robot")
+    if not warnings:
+        print("    nothing: no crash, stall, pose jump, low battery, encoder fault, camera problem or gamepad change")
+    for t, event in warnings[:40]:
+        print(f"    {t:7.2f} s  {event}")
+    if len(warnings) > 40:
+        print(f"    ... and {len(warnings) - 40} more")
+    if info:
+        section("Settings, HIVE and target changes")
+        for t, event in info[:40]:
+            print(f"    {t:7.2f} s  {event}")
+        if len(info) > 40:
+            print(f"    ... and {len(info) - 40} more")
 
 
 def main():
@@ -282,6 +311,7 @@ def main():
         report_steps(rows)
         report_shooter(rows, args.dip_rpm, args.tolerance_rpm)
         report_inputs(rows)
+        report_events(rows)
 
 
 if __name__ == "__main__":

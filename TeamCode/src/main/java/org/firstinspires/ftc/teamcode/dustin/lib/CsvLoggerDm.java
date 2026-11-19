@@ -24,9 +24,10 @@ public class CsvLoggerDm {
     private static final File DIRECTORY = new File(Environment.getExternalStorageDirectory(), "FIRST/analysis");
 
     private FileWriter writer;   // null once logging has stopped
+    private final File file;
 
     public CsvLoggerDm(String fileNamePrefix, String... headerColumns) {
-        File file = new File(DIRECTORY, fileNamePrefix + "_" + System.currentTimeMillis() + ".csv");
+        file = new File(DIRECTORY, fileNamePrefix + "_" + System.currentTimeMillis() + ".csv");
         try {
             DIRECTORY.mkdirs();
             writer = new FileWriter(file, false);
@@ -35,6 +36,11 @@ public class CsvLoggerDm {
             writer = null;
         }
         writeRow((Object[]) headerColumns);
+    }
+
+    /** The file being written (whether or not it could be opened). */
+    public File file() {
+        return file;
     }
 
     /** False if the file couldn't be opened, or a write failed and logging stopped. */

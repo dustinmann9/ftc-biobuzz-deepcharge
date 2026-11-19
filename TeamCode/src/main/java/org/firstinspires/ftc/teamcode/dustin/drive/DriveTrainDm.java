@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.dustin.drive;
 
+import com.pedropathing.math.Pose;
+
 import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 
@@ -23,6 +25,18 @@ public interface DriveTrainDm {
 
     /** Field heading in radians, counter-clockwise positive, as of the last update(). */
     double heading();
+
+    /** Field pose as of the last update(): inches, heading in radians. */
+    Pose pose();
+
+    /** Moves the drivetrain's idea of where the robot is (e.g. a camera correction). */
+    void setPose(Pose pose);
+
+    /** How fast the robot is turning, deg/s, counter-clockwise positive. */
+    double turnRateDegS();
+
+    /** Puts the pose at the red or blue match start. */
+    void setMatchStart(boolean blue);
 
     /** Call once per loop, after drive()/lock(). Reads sensors and sends the command. */
     void update();

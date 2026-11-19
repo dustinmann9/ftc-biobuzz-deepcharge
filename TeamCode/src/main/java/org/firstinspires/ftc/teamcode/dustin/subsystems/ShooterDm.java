@@ -95,6 +95,7 @@ public class ShooterDm implements SubsystemDm {
     private final ElapsedTime stalledTimer = new ElapsedTime();
     private boolean encoderFault = false;
     private String faultReason = "";
+    private boolean recordedFault = false;   // what record() last reported
     private final boolean topReversedUsed = TOP_REVERSED;      // what INIT actually used
     private final boolean bottomReversedUsed = BOTTOM_REVERSED;
 
@@ -262,6 +263,10 @@ public class ShooterDm implements SubsystemDm {
                 && Math.abs(measuredRpm - TARGET_RPM) < RPM_TOLERANCE);
         recorder.put("shooter_power", power);
         recorder.put("shooter_encoder_fault", encoderFault);
+        if (encoderFault != recordedFault) {
+            recorder.event(encoderFault ? "SHOOTER ENCODER FAULT: " + faultReason : "shooter encoder fault cleared");
+            recordedFault = encoderFault;
+        }
         recorder.put("shooter_fire_requested", fireRequested);
         recorder.put("gate_override", gateTestOpen);
         recorder.put("gate_open", gateOpen);
