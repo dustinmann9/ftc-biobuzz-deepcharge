@@ -25,11 +25,17 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *      straight-on heading (SHOT_HEADING_DEG). That pins down a spot, not just a distance, but
  *      it needs a true heading: the TeleOp must start from the real start pose (PedroDriveDm).
  *
- * Aiming works from the odometry pose, not straight from the camera: each sighting fixes where
- * the CELL is on the field, and between sightings (or when a defender blocks the view, for up to
- * TARGET_MEMORY_MS) the robot aims at that spot using the Pinpoint, which updates every loop
- * instead of 30 times a second and has no camera lag. A camera frame is also ~50 ms old when it
- * arrives, so each sighting is matched with the robot's pose at the moment the frame was taken.
+ * Aim sources, best first (aimSource()):
+ *   CAMERA    a sighting of the target less than CAMERA_AIM_MAX_AGE_MS old. The camera's bearing
+ *             is the truth; the frame is ~55 ms old when it arrives, so the Pinpoint's turn since
+ *             the frame was taken is subtracted (too short a time to drift).
+ *   ODOMETRY  no fresh sighting: aim at the CELL's spot on the field from Pedro's pose. Works
+ *             with the tag out of view, or blocked by a defender (up to TARGET_MEMORY_MS when the
+ *             spot is only an estimate; for as long as needed when it's learned).
+ *   MANUAL    no target: aiming gives nothing and the driver's right stick turns.
+ * Each sighting is matched with the robot's pose at the moment its frame was taken. With the
+ * CELL's spot known, sightings also correct the pose: x/y, and the heading (the camera's
+ * bearing shows a drifted heading directly), so odometry stays honest for when the tag leaves.
  *
  * Field frame is Pedro's: inches, heading counter-clockwise. Robot powers are Pedro's:
  * +forward, +left, +turn = counter-clockwise.
@@ -90,6 +96,14 @@ public class TargetTrackerDm {
     public static double AIM_TOLERANCE_DEG = 1.5;
     /** Aim this many degrees LEFT of the CELL's center, to correct shots landing right. */
     public static double AIM_TRIM_DEG = 0;
+    /** Camera first (true), or always from odometry (false, the old behavior), for comparing. */
+    public static boolean CAMERA_AIM = true;
+    /** A sighting older than this isn't used to aim directly; odometry takes over. ms. */
+    public static double CAMERA_AIM_MAX_AGE_MS = 300;
+    /** Fraction of the camera's heading correction applied per sighting, 0-1 (0 = off). */
+    public static double HEADING_CORRECT_GAIN = 0.1;
+    /** A heading correction bigger than this is a bad sighting; ignored. Degrees. */
+    public static double HEADING_CORRECT_MAX_DEG = 10;
 
     // --- 3. Drive to the shot ---
     /** Shooting spot: this far from the CELL (floor distance, robot center), facing it. */
@@ -121,6 +135,13 @@ public class TargetTrackerDm {
     private long lastFrameUsedNanos;
     private String lastCorrection = "none";
     private double lastCorrectionIn = Double.NaN;
+    private double lastHeadingCorrectionDeg = Double.NaN;
+
+    // CAMERA aim: the last good sighting's bearing from the robot's center, and the heading the
+    // robot had when that frame was taken.
+    private double cameraBearingDeg = Double.NaN;
+    private double headingAtFrame;
+    private long cameraFrameNanos;
     private String pendingEvent;
 
     /** Robot pose correction to apply this loop (new Pose), or null. Read once by the TeleOp. */
@@ -139,6 +160,7 @@ public class TargetTrackerDm {
             cell = newCell;
             known = false;
             lastSightingNanos = 0;
+            cameraBearingDeg = Double.NaN;   // that bearing was to the old CELL
         }
     }
 
@@ -284,6 +306,11 @@ public class TargetTrackerDm {
         }
         double cellX = spot[0];
         double cellY = spot[1];
+        Pose then = history.at(cluster.frameAcquisitionNanoTime, now);
+        TagCameraDm.FromRobot seen = TagCameraDm.fromRobot(cluster);
+        cameraBearingDeg = seen.bearingDeg;
+        headingAtFrame = then.heading();
+        cameraFrameNanos = cluster.frameAcquisitionNanoTime;
 
         if (learning) {
             // INIT: learn() is averaging; show the average so far.
@@ -298,13 +325,23 @@ public class TargetTrackerDm {
             double errX = CELL_X[cell.ordinal()] - cellX;
             double errY = CELL_Y[cell.ordinal()] - cellY;
             lastCorrectionIn = Math.hypot(errX, errY);
+            // Heading: where odometry says the CELL should appear, minus where the camera sees
+            // it, is how far Pedro's heading has drifted.
+            double expectedBearing = Math.toDegrees(wrap(Math.atan2(CELL_Y[cell.ordinal()] - then.y(),
+                    CELL_X[cell.ordinal()] - then.x()) - then.heading()));
+            lastHeadingCorrectionDeg = Math.toDegrees(wrap(Math.toRadians(expectedBearing - seen.bearingDeg)));
             if (RELOCALIZE && Math.abs(turnRateDegS) < RELOCALIZE_MAX_TURN_DEG_S
                     && lastCorrectionIn < RELOCALIZE_MAX_IN) {
+                double headingFix = Math.abs(lastHeadingCorrectionDeg) < HEADING_CORRECT_MAX_DEG
+                        ? HEADING_CORRECT_GAIN * Math.toRadians(lastHeadingCorrectionDeg) : 0;
                 correctedPose = new Pose(now.x() + RELOCALIZE_GAIN * errX,
-                        now.y() + RELOCALIZE_GAIN * errY, now.heading());
-                lastCorrection = String.format("%.1f in (applied %.0f%%)", lastCorrectionIn, RELOCALIZE_GAIN * 100);
+                        now.y() + RELOCALIZE_GAIN * errY, now.heading() + headingFix);
+                lastCorrection = String.format("%.1f in, heading %.1f deg (applied %.0f%% / %.0f%%)",
+                        lastCorrectionIn, lastHeadingCorrectionDeg, RELOCALIZE_GAIN * 100,
+                        headingFix == 0 ? 0 : HEADING_CORRECT_GAIN * 100);
             } else {
-                lastCorrection = String.format("%.1f in (not applied)", lastCorrectionIn);
+                lastCorrection = String.format("%.1f in, heading %.1f deg (not applied)",
+                        lastCorrectionIn, lastHeadingCorrectionDeg);
             }
         } else if (!known || Math.hypot(cellX - targetX, cellY - targetY) > RESET_JUMP_IN) {
             targetX = cellX;
@@ -347,8 +384,23 @@ public class TargetTrackerDm {
         if (!known) {
             return Double.NaN;
         }
+        if (aimSource().equals("CAMERA")) {
+            // The camera's bearing when the frame was taken, minus how far we've turned since.
+            double turnedSince = Math.toDegrees(wrap(pose.heading() - headingAtFrame));
+            return Math.toDegrees(wrap(Math.toRadians(cameraBearingDeg - turnedSince + AIM_TRIM_DEG)));
+        }
         double toTarget = Math.atan2(targetY - pose.y(), targetX - pose.x()) + Math.toRadians(AIM_TRIM_DEG);
         return Math.toDegrees(wrap(toTarget - pose.heading()));
+    }
+
+    /** Where aiming comes from right now: CAMERA, ODOMETRY or MANUAL (no target). */
+    public String aimSource() {
+        if (!known) {
+            return "MANUAL";
+        }
+        boolean fresh = !Double.isNaN(cameraBearingDeg)
+                && (System.nanoTime() - cameraFrameNanos) / 1e6 < CAMERA_AIM_MAX_AGE_MS;
+        return CAMERA_AIM && fresh ? "CAMERA" : "ODOMETRY";
     }
 
     /** Turn power that points the front at the CELL. 0 without a target. */
@@ -437,8 +489,8 @@ public class TargetTrackerDm {
             dashboard.addData("Target at", String.format("(%.1f, %.1f)%s, seen %s", targetX, targetY,
                     fieldKnown() ? " [field]" : "",
                     Double.isInfinite(sightingAgeMs()) ? "never" : Math.round(sightingAgeMs()) + " ms ago"));
-            dashboard.addData("Distance / aim", String.format("%.1f in, %.1f deg %s", distanceIn(pose),
-                    aimErrorDeg(pose), atShot(pose) ? "AT SHOT" : ""));
+            dashboard.addData("Distance / aim", String.format("%.1f in, %.1f deg from %s %s", distanceIn(pose),
+                    aimErrorDeg(pose), aimSource(), atShot(pose) ? "AT SHOT" : ""));
             double[] spot = shotSpot(pose);
             dashboard.addData("Shot spot", centerKnown()
                     ? String.format("(%.1f, %.1f), %.1f in away; heading there %.0f +/- %.0f, here %.1f off",
@@ -474,6 +526,8 @@ public class TargetTrackerDm {
         recorder.put("track_center_offset_deg", centerOffsetDeg(pose));
         recorder.put("track_correction_in", lastCorrectionIn);
         recorder.put("track_corrected", correctedPose != null);
+        recorder.put("track_aim_source", aimSource());
+        recorder.put("track_heading_correction_deg", lastHeadingCorrectionDeg);
         recorder.put("track_learning", learning);
         recorder.put("track_learned_count", cell == null ? 0 : learnedCount[cell.ordinal()]);
         if (pendingEvent != null) {

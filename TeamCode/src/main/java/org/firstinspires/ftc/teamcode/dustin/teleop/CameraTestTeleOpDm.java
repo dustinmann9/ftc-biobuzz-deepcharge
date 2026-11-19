@@ -69,7 +69,9 @@ import java.util.List;
  *   A                 make the way the robot faces now the new "forward"
  *   BACK              switch field-centric / robot-centric
  *   B                 hold to lock in place
- *   left bumper  L1   hold: aim at the CELL (left stick still drives, right stick ignored)
+ *   left bumper  L1   hold: aim at the CELL (left stick still drives, right stick ignored).
+ *                     From the camera when the tag is in view, from odometry when it isn't,
+ *                     and with no target at all the right stick turns as usual.
  *   right bumper R1   hold: drive to the shooting spot and aim (sticks ignored)
  *   left stick click  toggle intake + transportLeft (no unjam in this OpMode)
  *   X (hold)          shoot: flywheel on + transportRight into it (+ intake on)
@@ -437,7 +439,8 @@ public class CameraTestTeleOpDm extends LinearOpMode {
         dashboard.section("DRIVE: " + drive.name());
         dashboard.addData("Mode", lockPosition.down() ? "LOCKED"
                 : goToShot.down() ? (tracker.hasTarget() ? "DRIVING TO SHOT" : "DRIVE TO SHOT: no target")
-                : aim.down() ? (tracker.hasTarget() ? "AIMING" : "AIM: no target, right stick turns")
+                : aim.down() ? (tracker.hasTarget() ? "AIMING from " + tracker.aimSource()
+                        : "AIM: no target, right stick turns")
                 : DriverSettingsDm.FIELD_CENTRIC ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
         dashboard.addData("Speed", slowMode.down() ? "SLOW" : turboMode.down() ? "TURBO" : "NORMAL");
         if (DriverSettingsDm.ALLOW_BROWSER_GAMEPAD) {
