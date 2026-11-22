@@ -59,6 +59,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 public class ShootingTestDm extends LinearOpMode {
 
     public static double START_ANGLE_DEG = 45;
+    /** Flywheel target at INIT; D-pad Left/Right changes it from there. */
+    public static double START_RPM = 1800;
     public static double ANGLE_STEP_DEG = 1;
     public static double RPM_STEP = 50;
     public static double MIN_RPM = 0;
@@ -133,6 +135,7 @@ public class ShootingTestDm extends LinearOpMode {
         shots = new CsvLoggerDm("dm_shots", SHOT_COLUMNS);
         LogDm.info("Shooting Test INIT, shots to %s", shots.file());
         angleDeg = START_ANGLE_DEG;
+        ShooterDm.TARGET_RPM = START_RPM;
         try {
             runRecorded();
         } catch (RuntimeException e) {
@@ -337,8 +340,9 @@ public class ShootingTestDm extends LinearOpMode {
     /** The lines the drivers need, at the top of the Driver Station. */
     private void showTop() {
         dashboard.addLine(String.format("ANGLE  %.1f deg   (D-pad Up/Down; set the hood to match)", angleDeg));
-        dashboard.addLine(String.format("FLYWHEEL  %s  %.0f target / %.0f actual RPM  (D-pad Left/Right, RS click)",
-                shooter.isSpinning() ? "ON" : "OFF", ShooterDm.TARGET_RPM, shooter.getRPM()));
+        dashboard.addLine(String.format("FLYWHEEL  %s  %.0f target / %.0f actual RPM, power %.0f%%%s  (D-pad L/R, RS click)",
+                shooter.isSpinning() ? "ON" : "OFF", ShooterDm.TARGET_RPM, shooter.getRPM(),
+                shooter.getPower() * 100, shooter.isPowerMaxed() ? "  POWER MAXED" : ""));
         AprilTagClusterDetection cluster = aiming.camera().cluster(TARGET);
         if (cluster == null || cluster.ftcPose == null) {
             dashboard.addLine("CAMERA  RED SCORING not in view" + (aiming.camera().working() ? "" : " [CAMERA DOWN]"));

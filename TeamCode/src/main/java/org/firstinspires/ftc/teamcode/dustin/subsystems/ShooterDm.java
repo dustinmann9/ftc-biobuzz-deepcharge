@@ -72,6 +72,13 @@ public class ShooterDm implements SubsystemDm {
     public static double KS = 0.02;
     /** Power per RPM of error -- how hard it pushes to catch up after a shot. */
     public static double KP = 0.0004;
+    /**
+     * Power per RPM-second of error: keeps adding power while the wheel stays slow, so a
+     * steady shortfall (friction, one motor instead of two, a tight hood) goes away. 0 = off.
+     */
+    public static double KI = 0.0003;
+    /** The integral term never adds or removes more than this much power. */
+    public static double MAX_I_POWER = 0.4;
     public static double NOMINAL_VOLTS = 12.0;
     public static double MAX_POWER = 1.0;
     /** How close counts as "at speed". */
@@ -94,6 +101,9 @@ public class ShooterDm implements SubsystemDm {
     private boolean gateTestOpen = false;
 
     private double power = 0;
+    private double integral = 0;   // RPM-seconds of error
+    private final ElapsedTime loopTimer = new ElapsedTime();
+    private boolean powerMaxed = false;
     // This loop's readings, kept for the match recording so it doesn't ask the hub again.
     private double measuredRpm = 0;
     private double topRpm = 0, bottomRpm = 0;
@@ -154,6 +164,7 @@ public class ShooterDm implements SubsystemDm {
         if (spinning && !this.spinning) {
             encoderFault = false;   // turning it on again retries after a fault
             stalledTimer.reset();
+            integral = 0;
         }
         this.spinning = spinning;
     }
@@ -175,6 +186,11 @@ public class ShooterDm implements SubsystemDm {
     /** shooterBottom's encoder as of the last update() (0 = missing or not plugged in). */
     public double getBottomRPM() {
         return bottomRpm;
+    }
+
+    /** Full power and still well short of the target: friction or the motor, not the settings. */
+    public boolean isPowerMaxed() {
+        return powerMaxed;
     }
 
     /** Power sent to the motors in the last update(), 0 to 1. */
@@ -257,11 +273,25 @@ public class ShooterDm implements SubsystemDm {
 
         readEncoders();
         double rpm = measuredRpm;
+        double dt = Math.min(loopTimer.seconds(), 0.1);
+        loopTimer.reset();
         if (!spinning || TARGET_RPM <= 0 || noWheel() || encoderFault) {
             power = 0;
+            integral = 0;
+            powerMaxed = false;
         } else {
             double feedforward = (KV * TARGET_RPM + KS) * NOMINAL_VOLTS / volts;
-            power = Range.clip(feedforward + KP * (TARGET_RPM - rpm), 0, MAX_POWER);
+            double error = TARGET_RPM - rpm;
+            double unclipped = feedforward + KP * error + KI * integral;
+            // Integrate only while it can help: not while the power is already flat out in the
+            // direction the error wants (that would wind up and overshoot later).
+            boolean saturated = (unclipped >= MAX_POWER && error > 0) || (unclipped <= 0 && error < 0);
+            if (!saturated && KI > 0) {
+                integral += error * dt;
+                integral = Range.clip(integral, -MAX_I_POWER / KI, MAX_I_POWER / KI);
+            }
+            power = Range.clip(feedforward + KP * error + KI * integral, 0, MAX_POWER);
+            powerMaxed = power >= MAX_POWER && error > RPM_TOLERANCE;
 
             // Driven forward but reading backwards: wrong encoder cable/direction. Stop at once,
             // or the controller would push harder and harder to "catch up".
@@ -305,7 +335,12 @@ public class ShooterDm implements SubsystemDm {
                 + "  from " + rpmFrom + " (" + RPM_SOURCE + ")");
         dashboard.addData("Encoders top / bottom", Math.round(topRpm) + " / " + Math.round(bottomRpm)
                 + " RPM  (0 = no motor there, or cable out)");
-        dashboard.addData("Power / battery", Math.round(power * 100) / 100.0 + " / " + Math.round(volts * 10) / 10.0 + " V");
+        dashboard.addData("Power / battery", Math.round(power * 100) / 100.0 + " / " + Math.round(volts * 10) / 10.0 + " V"
+                + (KI > 0 ? "  (integral " + Math.round(KI * integral * 100) / 100.0 + ")" : ""));
+        if (powerMaxed) {
+            dashboard.addData("POWER MAXED", "full power and still " + Math.round(TARGET_RPM - measuredRpm)
+                    + " RPM slow: friction (hood?) or a weak motor -- settings can't fix this");
+        }
         dashboard.addData("Bottom motor", BOTTOM_ENABLED ? "powered" : "OFF (BOTTOM_ENABLED = false)");
         dashboard.addData("TOP / BOTTOM_REVERSED (used at INIT)", topReversedUsed + " / " + bottomReversedUsed);
         dashboard.addData("Ready to fire", atSpeed());
@@ -330,6 +365,8 @@ public class ShooterDm implements SubsystemDm {
         recorder.put("shooter_at_speed", !noWheel() && spinning && !encoderFault
                 && Math.abs(measuredRpm - TARGET_RPM) < RPM_TOLERANCE);
         recorder.put("shooter_power", power);
+        recorder.put("shooter_i_power", KI * integral);
+        recorder.put("shooter_power_maxed", powerMaxed);
         recorder.put("shooter_encoder_fault", encoderFault);
         if (encoderFault != recordedFault) {
             recorder.event(encoderFault ? "SHOOTER ENCODER FAULT: " + faultReason : "shooter encoder fault cleared");
