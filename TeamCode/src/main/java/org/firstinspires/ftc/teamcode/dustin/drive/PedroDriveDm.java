@@ -128,7 +128,12 @@ public class PedroDriveDm implements DriveTrainDm {
     @Override
     public void record(MatchRecorderDm recorder) {
         Pose pose = follower.pose();
-        if (lastRecordedPose != null) {
+        boolean empty = pose.x() == 0 && pose.y() == 0 && pose.heading() == 0;
+        if (empty && lastRecordedPose != null) {
+            // Exactly (0, 0, 0) is an empty Pinpoint read (e.g. the last loop at STOP, logged as
+            // "placeholder: readTimestamped"), not the robot moving.
+            recorder.event("pose read empty (0, 0, 0): Pinpoint returned no data");
+        } else if (lastRecordedPose != null) {
             double moved = Math.hypot(pose.x() - lastRecordedPose.x(), pose.y() - lastRecordedPose.y());
             double turned = Math.abs(Math.toDegrees(Math.atan2(Math.sin(pose.heading() - lastRecordedPose.heading()),
                     Math.cos(pose.heading() - lastRecordedPose.heading()))));
@@ -136,7 +141,7 @@ public class PedroDriveDm implements DriveTrainDm {
                 recorder.event(String.format("POSE JUMP %.1f in, %.1f deg in one loop", moved, turned));
             }
         }
-        lastRecordedPose = pose;
+        lastRecordedPose = empty ? lastRecordedPose : pose;
         recorder.put("x", pose.x());
         recorder.put("y", pose.y());
         recorder.put("heading_deg", Math.toDegrees(pose.heading()));
