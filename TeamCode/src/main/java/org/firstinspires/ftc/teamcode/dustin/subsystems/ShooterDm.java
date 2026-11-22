@@ -87,8 +87,17 @@ public class ShooterDm implements SubsystemDm {
     public static double MAX_I_POWER = 0.4;
     public static double NOMINAL_VOLTS = 12.0;
     public static double MAX_POWER = 1.0;
-    /** How close counts as "at speed". */
-    public static double RPM_TOLERANCE = 100;
+    /**
+     * How close counts as "at speed", judged on the averaged speed (getAvgRPM()). 100 RPM was
+     * enough to miss with the old flat launch angle; a higher arc may forgive more.
+     */
+    public static double RPM_TOLERANCE = 10;
+    /**
+     * The averaged speed counts encoder ticks over this long. The hub's own speed reading moves
+     * in steps of about 43 RPM (28 ticks per turn), too coarse for a 10 RPM tolerance; 250 ms
+     * gives steps of about 9 RPM, at the cost of trailing the real speed by ~125 ms.
+     */
+    public static double AVG_WINDOW_MS = 250;
 
     /** false = no gate fitted (the transport alone feeds the wheels). */
     public static boolean USE_GATE = false;
@@ -113,6 +122,9 @@ public class ShooterDm implements SubsystemDm {
     // This loop's readings, kept for the match recording so it doesn't ask the hub again.
     private double measuredRpm = 0;
     private double topRpm = 0, bottomRpm = 0;
+    private double avgRpm = 0;
+    private final java.util.ArrayDeque<long[]> ticks = new java.util.ArrayDeque<>();   // {nanos, position}
+    private String ticksFrom = "";
     private boolean autoBottom = false;
     private String rpmFrom = "none";
     private boolean gateOpen = false;
@@ -184,9 +196,20 @@ public class ShooterDm implements SubsystemDm {
         this.fireRequested = fire;
     }
 
-    /** Measured flywheel speed as of the last update(), from the encoder RPM_SOURCE picks. */
+    /**
+     * The hub's fast speed reading as of the last update(), from the encoder RPM_SOURCE picks.
+     * Quick to react (the controller uses it, and shot dips show in it) but in ~43 RPM steps.
+     */
     public double getRPM() {
         return measuredRpm;
+    }
+
+    /**
+     * Speed averaged over AVG_WINDOW_MS, in ~9 RPM steps: the number to trust for "at speed"
+     * and for recording what the flywheel was doing at a shot. Trails the real speed slightly.
+     */
+    public double getAvgRPM() {
+        return avgRpm;
     }
 
     /** shooterBottom's encoder as of the last update() (0 = missing or not plugged in). */
@@ -236,6 +259,7 @@ public class ShooterDm implements SubsystemDm {
         }
         measuredRpm = useBottom ? bottomRpm : topRpm;
         rpmFrom = noWheel() ? "none" : useBottom ? BOTTOM_NAME : TOP_NAME;
+        averageTicks(useBottom ? bottom : top);
     }
 
     private static String ticks(DcMotorEx motor) {
@@ -247,6 +271,37 @@ public class ShooterDm implements SubsystemDm {
         } catch (RuntimeException error) {
             return "?";
         }
+    }
+
+    /** Ticks counted over the last AVG_WINDOW_MS, as RPM. Falls back to the fast reading. */
+    private void averageTicks(DcMotorEx motor) {
+        if (motor == null) {
+            avgRpm = 0;
+            ticks.clear();
+            return;
+        }
+        if (!rpmFrom.equals(ticksFrom)) {
+            ticks.clear();   // switched encoders: their counts don't match
+            ticksFrom = rpmFrom;
+        }
+        long now = System.nanoTime();
+        long position;
+        try {
+            position = motor.getCurrentPosition();
+        } catch (RuntimeException error) {
+            avgRpm = measuredRpm;
+            return;
+        }
+        ticks.addLast(new long[] {now, position});
+        long windowNanos = (long) (AVG_WINDOW_MS * 1e6);
+        while (ticks.size() > 2 && now - ticks.peekFirst()[0] > windowNanos) {
+            ticks.removeFirst();
+        }
+        long[] oldest = ticks.peekFirst();
+        double seconds = (now - oldest[0]) / 1e9;
+        avgRpm = seconds < AVG_WINDOW_MS / 2000.0
+                ? measuredRpm   // not enough history yet
+                : (position - oldest[1]) / seconds * 60.0 / TICKS_PER_REV;
     }
 
     private double read(DcMotorEx motor) {
@@ -264,7 +319,7 @@ public class ShooterDm implements SubsystemDm {
         if (noWheel()) {
             return spinning;   // no wheel to measure: pretend, so the controls stay testable
         }
-        return spinning && !encoderFault && Math.abs(getRPM() - TARGET_RPM) < RPM_TOLERANCE;
+        return spinning && !encoderFault && Math.abs(avgRpm - TARGET_RPM) < RPM_TOLERANCE;
     }
 
     /** True while a piece should go into the wheel: gate open, transport feeding. */
@@ -308,7 +363,7 @@ public class ShooterDm implements SubsystemDm {
                 integral = Range.clip(integral, -MAX_I_POWER / KI, MAX_I_POWER / KI);
             }
             power = Range.clip(feedforward + KP * error + KI * integral, 0, MAX_POWER);
-            powerMaxed = power >= MAX_POWER && error > RPM_TOLERANCE;
+            powerMaxed = power >= MAX_POWER && error > 50;   // well short, not reading noise
 
             // Driven forward but reading backwards: wrong encoder cable/direction. Stop at once,
             // or the controller would push harder and harder to "catch up".
@@ -348,8 +403,8 @@ public class ShooterDm implements SubsystemDm {
         if (encoderFault) {
             dashboard.addData("ENCODER FAULT", faultReason + "; flywheel stopped. Fix, then turn it off and on");
         }
-        dashboard.addData("RPM (actual / target)", Math.round(getRPM()) + " / " + Math.round(TARGET_RPM)
-                + "  from " + rpmFrom + " (" + RPM_SOURCE + ")");
+        dashboard.addData("RPM (averaged / target)", Math.round(avgRpm) + " / " + Math.round(TARGET_RPM)
+                + "  (fast " + Math.round(measuredRpm) + ")  from " + rpmFrom + " (" + RPM_SOURCE + ")");
         dashboard.addData("Encoders top / bottom", Math.round(topRpm) + " / " + Math.round(bottomRpm)
                 + " RPM  (0 = no motor there, or cable out)");
         // To find TICKS_PER_REV: flywheel off, turn it 10 turns by hand, change / 10.
@@ -379,11 +434,12 @@ public class ShooterDm implements SubsystemDm {
         recorder.put("shooter_spinning", spinning);
         recorder.put("shooter_target_rpm", spinning ? TARGET_RPM : 0.0);
         recorder.put("shooter_rpm", noWheel() ? null : measuredRpm);
+        recorder.put("shooter_rpm_avg", noWheel() ? null : avgRpm);
         recorder.put("shooter_rpm_top", topRpm);
         recorder.put("shooter_rpm_bottom", bottomRpm);
         recorder.put("shooter_rpm_from", rpmFrom);
         recorder.put("shooter_at_speed", !noWheel() && spinning && !encoderFault
-                && Math.abs(measuredRpm - TARGET_RPM) < RPM_TOLERANCE);
+                && Math.abs(avgRpm - TARGET_RPM) < RPM_TOLERANCE);
         recorder.put("shooter_power", power);
         recorder.put("shooter_i_power", KI * integral);
         recorder.put("shooter_power_maxed", powerMaxed);

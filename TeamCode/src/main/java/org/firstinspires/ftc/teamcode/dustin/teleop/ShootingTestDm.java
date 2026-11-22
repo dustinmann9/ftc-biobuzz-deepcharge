@@ -37,7 +37,7 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *   X (hold)          feed: transportRight into the flywheel (+ intake on). Each press is a shot
  *   right stick click flywheel on / off
  *   D-pad Up / Down   launch angle + / - ANGLE_STEP_DEG (what the hood is set to by hand)
- *   D-pad Right / Left flywheel speed + / - RPM_STEP
+ *   D-pad Right / Left flywheel speed + / - RPM_STEP (25)
  *   L1 + R1 + L2 + R2 together   mark the last shot MADE (the gamepad rumbles)
  *   Y                 mark the last shot MISSED
  *   A                 make the way the robot faces now the new "forward"
@@ -62,7 +62,7 @@ public class ShootingTestDm extends LinearOpMode {
     /** Flywheel target at INIT; D-pad Left/Right changes it from there. */
     public static double START_RPM = 1800;
     public static double ANGLE_STEP_DEG = 1;
-    public static double RPM_STEP = 50;
+    public static double RPM_STEP = 25;
     public static double MIN_RPM = 0;
     public static double MAX_RPM = 6000;
 
@@ -105,11 +105,11 @@ public class ShootingTestDm extends LinearOpMode {
 
     /** The shot file's columns: the mark, the settings, then the camera. */
     private static final String[] SHOT_COLUMNS = {
-            "t_ms", "result", "angle_deg", "target_rpm", "rpm", "shooter_power", "battery_v",
+            "t_ms", "result", "angle_deg", "target_rpm", "rpm_avg", "shooter_power", "battery_v",
             "cluster_seen", "cluster_pct", "cluster_age_ms", "cam_range", "cam_bearing",
             "cam_elevation", "cam_yaw", "robot_range", "robot_bearing", "target_height",
             "aim_source", "aim_error_deg", "secs_since_feed",
-            "feed_angle_deg", "feed_target_rpm", "feed_rpm", "feed_cam_range", "feed_cam_bearing",
+            "feed_angle_deg", "feed_target_rpm", "feed_rpm_avg", "feed_cam_range", "feed_cam_bearing",
             "feed_robot_range", "feed_robot_bearing", "feed_target_height", "feed_aim_error_deg"};
 
     private long feedNanos;
@@ -325,7 +325,7 @@ public class ShootingTestDm extends LinearOpMode {
         Object[] f = isMark && atFeed != null ? atFeed : null;
         return new Object[] {
                 Math.round(sinceStart.milliseconds()), result, angleDeg, ShooterDm.TARGET_RPM,
-                round(shooter.getRPM()), round(shooter.getPower()), round(battery.getVoltage()),
+                round(shooter.getAvgRPM()), round(shooter.getPower()), round(battery.getVoltage()),
                 seen, seen ? cluster.percentClusterFound : "", seen ? round(TagCameraDm.ageMs(cluster)) : "",
                 seen ? round(cluster.ftcPose.range) : "", seen ? round(cluster.ftcPose.bearing) : "",
                 seen ? round(cluster.ftcPose.elevation) : "", seen ? round(cluster.ftcPose.yaw) : "",
@@ -341,9 +341,10 @@ public class ShootingTestDm extends LinearOpMode {
     /** The lines the drivers need, at the top of the Driver Station. */
     private void showTop() {
         dashboard.addLine(String.format("ANGLE  %.1f deg   (D-pad Up/Down; set the hood to match)", angleDeg));
-        dashboard.addLine(String.format("FLYWHEEL  %s  %.0f target / %.0f actual RPM, power %.0f%%%s  (D-pad L/R, RS click)",
-                shooter.isSpinning() ? "ON" : "OFF", ShooterDm.TARGET_RPM, shooter.getRPM(),
-                shooter.getPower() * 100, shooter.isPowerMaxed() ? "  POWER MAXED" : ""));
+        dashboard.addLine(String.format("FLYWHEEL  %s  %.0f target / %.0f actual RPM, power %.0f%%  %s  (D-pad L/R, RS click)",
+                shooter.isSpinning() ? "ON" : "OFF", ShooterDm.TARGET_RPM, shooter.getAvgRPM(),
+                shooter.getPower() * 100, shooter.isPowerMaxed() ? "POWER MAXED"
+                        : shooter.atSpeed() ? String.format("READY (+/-%.0f)", ShooterDm.RPM_TOLERANCE) : "not ready"));
         AprilTagClusterDetection cluster = aiming.camera().cluster(TARGET);
         if (cluster == null || cluster.ftcPose == null) {
             dashboard.addLine("CAMERA  RED SCORING not in view" + (aiming.camera().working() ? "" : " [CAMERA DOWN]"));
