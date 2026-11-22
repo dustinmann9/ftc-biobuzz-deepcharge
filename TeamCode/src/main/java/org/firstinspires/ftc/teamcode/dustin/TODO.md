@@ -140,6 +140,19 @@ Plan: two shooters, physically separate, each with its own motors and transport/
 - [ ] Turn the shot rows into the table that replaces `vision/ShotWindowDm` (distance, angle,
       RPM -> made or missed).
 
+## Transport servo (transportLeft) died
+
+Found 2026-11-22: it doesn't turn on any port (cable-swap test), though the code commands it
+and the hub logs no fault. The recordings show how it was used: it runs whenever the intake is
+on, including while the gate (transportRight) is stopped, i.e. pushing balls that wait at the
+gate. 1064 s of that across the recordings, 172 s in one club-day TeleOp run, up to 3 minutes
+in a single stretch today. A servo pushing against stopped balls is stalled, and stalled servos
+overheat and burn out. Likely cause, not proven.
+- [ ] Replace the servo; check the transport turns freely by hand first.
+- [ ] Stall protection in TransportDm: while the gate is stopped, run transportLeft only for a
+      few seconds after the intake starts (or pulse it), not continuously. A ball sensor at the
+      gate would make it exact.
+
 ## Hardware that may be missing
 
 Every subsystem looks its parts up with `lib/HardwareDm` (missing or failing = null, logged) and
