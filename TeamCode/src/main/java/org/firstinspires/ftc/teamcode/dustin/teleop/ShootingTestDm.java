@@ -164,6 +164,7 @@ public class ShootingTestDm extends LinearOpMode {
             guard.run("camera", () -> aiming.update(drive));
             dashboard.addLine("Shooting Test: target RED SCORING (tags 30-33). Robot at the red start, still. PLAY.");
             showTop();
+            guard.run("shooter", () -> shooter.report(dashboard));
             guard.run("camera", () -> aiming.report(dashboard, drive));
             dashboard.update();
             recordLoop();

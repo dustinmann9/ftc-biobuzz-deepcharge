@@ -237,6 +237,17 @@ public class ShooterDm implements SubsystemDm {
         rpmFrom = noWheel() ? "none" : useBottom ? BOTTOM_NAME : TOP_NAME;
     }
 
+    private static String ticks(DcMotorEx motor) {
+        if (motor == null) {
+            return "--";
+        }
+        try {
+            return String.valueOf(motor.getCurrentPosition());
+        } catch (RuntimeException error) {
+            return "?";
+        }
+    }
+
     private double read(DcMotorEx motor) {
         if (motor == null) {
             return 0;
@@ -340,6 +351,9 @@ public class ShooterDm implements SubsystemDm {
                 + "  from " + rpmFrom + " (" + RPM_SOURCE + ")");
         dashboard.addData("Encoders top / bottom", Math.round(topRpm) + " / " + Math.round(bottomRpm)
                 + " RPM  (0 = no motor there, or cable out)");
+        // To find TICKS_PER_REV: flywheel off, turn it 10 turns by hand, change / 10.
+        dashboard.addData("Encoder ticks top / bottom", ticks(top) + " / " + ticks(bottom)
+                + "  (TICKS_PER_REV now " + TICKS_PER_REV + ")");
         dashboard.addData("Power / battery", Math.round(power * 100) / 100.0 + " / " + Math.round(volts * 10) / 10.0 + " V"
                 + (KI > 0 ? "  (integral " + Math.round(KI * integral * 100) / 100.0 + ")" : ""));
         if (powerMaxed) {
