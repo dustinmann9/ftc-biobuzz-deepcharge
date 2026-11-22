@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.HardwareDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 
 /**
@@ -41,14 +42,10 @@ public class FlowerGateDm implements SubsystemDm {
     private boolean rotating = false;
 
     public FlowerGateDm(HardwareMap hardwareMap) {
-        crServo = ENABLED ? hardwareMap.tryGet(CRServo.class, NAME) : null;
-        servo = ENABLED && crServo == null ? hardwareMap.tryGet(Servo.class, NAME) : null;
-        if (crServo != null) {
-            crServo.setDirection(REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-        }
-        if (servo != null) {
-            servo.setDirection(REVERSED ? Servo.Direction.REVERSE : Servo.Direction.FORWARD);
-        }
+        crServo = ENABLED ? HardwareDm.get(hardwareMap, CRServo.class, NAME, s -> s.setDirection(
+                REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD)) : null;
+        servo = ENABLED && crServo == null ? HardwareDm.get(hardwareMap, Servo.class, NAME, s -> s.setDirection(
+                REVERSED ? Servo.Direction.REVERSE : Servo.Direction.FORWARD)) : null;
 
         if (!ENABLED) {
             status = "disabled";

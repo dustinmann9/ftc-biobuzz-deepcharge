@@ -118,6 +118,24 @@ Plan: two shooters, physically separate, each with its own motors and transport/
       the flywheel between spots, and the same recovery after every shot.
 - [ ] **Fire only when ready**, per shooter: flywheel at speed and hood settled.
 
+## Shot table
+
+- [ ] **Collect shots** with "Shooting Test (Dustin)" (red scoring CELL): set the hood by hand,
+      match the angle on the Driver Station, vary spot and flywheel speed, mark MADE (L1+R1+L2+R2)
+      and MISSED (Y). Data: `dm_shots_*.csv` (one row per feed and per mark).
+- [ ] Turn the shot rows into the table that replaces `vision/ShotWindowDm` (distance, angle,
+      RPM -> made or missed).
+
+## Hardware that may be missing
+
+Every subsystem looks its parts up with `lib/HardwareDm` (missing or failing = null, logged) and
+the match TeleOp and shooting test run each part through `lib/GuardDm` (an exception costs that
+part one loop, and is recorded). The shooter reads whichever encoder turns (`RPM_SOURCE = AUTO`),
+so one motor in either port works.
+- [ ] Still required: the drivetrain motors and the Pinpoint (Pedro won't start without them).
+      Make the drive optional too, or fall back to the IMU (see Pinpoint fallback).
+- [ ] The camera test doesn't use GuardDm yet.
+
 ## Autos (none in this folder yet)
 
 - [ ] Copy back the autos that are needed (Red/Blue Flower), suffixed `Dm`, with the recorder.

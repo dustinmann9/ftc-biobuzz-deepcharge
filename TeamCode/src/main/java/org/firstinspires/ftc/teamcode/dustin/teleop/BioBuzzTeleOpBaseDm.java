@@ -10,6 +10,7 @@ import org.firstinspires.ftc.teamcode.dustin.drive.DriveTrainDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.BatteryDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.ButtonDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.GuardDm;
 import org.firstinspires.ftc.teamcode.dustin.drive.PedroDriveDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.LogDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
@@ -93,6 +94,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
     private boolean wasAtShot;
 
     private MatchRecorderDm recorder;
+    private GuardDm guard;
     private int lastGamepadId;
     private int lastOperatorId;
     // What updateDriving() sent to the drivetrain this loop, for the recording.
@@ -142,6 +144,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
                 TargetTrackerDm.class, HiveStateDm.class, ShotWindowDm.class,
                 IndicatorLightsDm.class, MatchRecorderDm.class);
         LogDm.info("OpMode %s INIT", getClass().getSimpleName());
+        guard = new GuardDm(recorder);
         lastGamepadId = gamepad1.getGamepadId();
         lastOperatorId = gamepad2.getGamepadId();
         try {
@@ -152,7 +155,11 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             recorder.endLoop();
             throw e;
         } finally {
-            aiming.stop();
+            try {
+                aiming.stop();
+            } catch (RuntimeException ignored) {
+                // the camera closes itself at STOP anyway
+            }
             recorder.close();
             LogDm.info("OpMode %s ended", getClass().getSimpleName());
         }
@@ -174,7 +181,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         while (opModeInInit()) {
             readGamepad();
             intakeOn.setOn(false);   // an operator tap during INIT mustn't start the intake at PLAY
-            drive.update();
+            guard.run("drive", drive::update);
             if (pickBlue.pressed()) {
                 aiming.pickAlliance(HiveStateDm.Alliance.BLUE, drive);
             } else if (pickRed.pressed()) {
@@ -184,9 +191,9 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             dashboard.addLine("BioBuzz TeleOp [" + drive.name() + "] ready. D-pad Left/Right: alliance "
                     + aiming.alliance() + ". Press PLAY.");
             dashboard.addLine("Robot against the wall, centered on the up HIVE, facing it, and still.");
-            aiming.updateLights(drive, dashboard);
-            aiming.report(dashboard, drive);
-            drive.report(dashboard);
+            guard.run("lights", () -> aiming.updateLights(drive, dashboard));
+            guard.run("camera", () -> aiming.report(dashboard, drive));
+            guard.run("drive", () -> drive.report(dashboard));
             dashboard.update();
             recordLoop();
         }
@@ -204,18 +211,18 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             // Camera and tracker first, so this loop's driving uses this loop's sighting.
             updateTarget();
             updateDriving();
-            drive.update();
+            guard.run("drive", drive::update);
             updateMechanisms();
-            aiming.updateLights(drive, dashboard);
+            guard.run("lights", () -> aiming.updateLights(drive, dashboard));
             updateDashboard();
             recordLoop();
         }
 
-        drive.stop();
-        intake.stop();
-        transport.stop();
-        shooter.stop();
-        flowerGate.stop();
+        guard.run("drive", drive::stop);
+        guard.run("intake", intake::stop);
+        guard.run("transport", transport::stop);
+        guard.run("shooter", shooter::stop);
+        guard.run("flowerGate", flowerGate::stop);
         recorder.setPhase("STOP");
         recorder.endLoop();
     }
@@ -227,7 +234,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         } else if (overrideOff.pressed()) {
             aiming.overrideOff();
         }
-        aiming.update(drive);
+        guard.run("camera", () -> aiming.update(drive));
     }
 
     /** Reads the gamepads once, so everything below sees the same thing. */
@@ -329,10 +336,10 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         shooter.setGateTestOpen(shoot.down());
         flowerGate.setRotating(flower.down());
 
-        intake.update();
-        transport.update();
-        shooter.update();
-        flowerGate.update();
+        guard.run("intake", () -> intake.update());
+        guard.run("transport", () -> transport.update());
+        guard.run("shooter", () -> shooter.update());
+        guard.run("flowerGate", () -> flowerGate.update());
     }
 
     private void updateDashboard() {
@@ -346,13 +353,13 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         if (DriverSettingsDm.ALLOW_BROWSER_GAMEPAD) {
             dashboard.addData("Browser gamepad", "ON -- turn off for matches");
         }
-        drive.report(dashboard);
+        guard.run("drive", () -> drive.report(dashboard));
 
-        intake.report(dashboard);
-        transport.report(dashboard);
-        shooter.report(dashboard);
-        flowerGate.report(dashboard);
-        aiming.report(dashboard, drive);
+        guard.run("intake", () -> intake.report(dashboard));
+        guard.run("transport", () -> transport.report(dashboard));
+        guard.run("shooter", () -> shooter.report(dashboard));
+        guard.run("flowerGate", () -> flowerGate.report(dashboard));
+        guard.run("camera", () -> aiming.report(dashboard, drive));
 
         dashboard.update();
     }
@@ -386,12 +393,12 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         recorder.put("turn_rate_deg_s", drive.turnRateDegS());
         recorder.put("speed_mode", !running ? null
                 : slowMode.down() ? "SLOW" : turboMode.down() ? "TURBO" : "NORMAL");
-        drive.record(recorder);
-        intake.record(recorder);
-        transport.record(recorder);
-        shooter.record(recorder);
-        flowerGate.record(recorder);
-        aiming.record(recorder, drive);
+        guard.run("drive", () -> drive.record(recorder));
+        guard.run("intake", () -> intake.record(recorder));
+        guard.run("transport", () -> transport.record(recorder));
+        guard.run("shooter", () -> shooter.record(recorder));
+        guard.run("flowerGate", () -> flowerGate.record(recorder));
+        guard.run("camera", () -> aiming.record(recorder, drive));
 
         int gamepadId = gamepad1.getGamepadId();
         if (gamepadId != lastGamepadId) {

@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.HardwareDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 
 /**
@@ -43,10 +44,8 @@ public class IntakeDm implements SubsystemDm {
     private final boolean reversedUsed = REVERSED;   // what INIT actually used
 
     public IntakeDm(HardwareMap hardwareMap) {
-        motor = ENABLED ? hardwareMap.tryGet(DcMotorEx.class, MOTOR_NAME) : null;
-        motor2 = ENABLED ? hardwareMap.tryGet(DcMotorEx.class, MOTOR_2_NAME) : null;
-        setUp(motor, REVERSED);
-        setUp(motor2, REVERSED_2);
+        motor = ENABLED ? HardwareDm.get(hardwareMap, DcMotorEx.class, MOTOR_NAME, m -> setUp(m, REVERSED)) : null;
+        motor2 = ENABLED ? HardwareDm.get(hardwareMap, DcMotorEx.class, MOTOR_2_NAME, m -> setUp(m, REVERSED_2)) : null;
 
         if (!ENABLED) {
             status = "disabled";

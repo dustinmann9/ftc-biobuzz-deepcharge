@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.HardwareDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 
 /**
@@ -49,14 +50,10 @@ public class TransportDm implements SubsystemDm {
     private final boolean rightReversedUsed = RIGHT_REVERSED;
 
     public TransportDm(HardwareMap hardwareMap) {
-        left = ENABLED ? hardwareMap.tryGet(CRServo.class, LEFT_NAME) : null;
-        right = ENABLED ? hardwareMap.tryGet(CRServo.class, RIGHT_NAME) : null;
-        if (left != null) {
-            left.setDirection(LEFT_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-        }
-        if (right != null) {
-            right.setDirection(RIGHT_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-        }
+        left = ENABLED ? HardwareDm.get(hardwareMap, CRServo.class, LEFT_NAME, s -> s.setDirection(
+                LEFT_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD)) : null;
+        right = ENABLED ? HardwareDm.get(hardwareMap, CRServo.class, RIGHT_NAME, s -> s.setDirection(
+                RIGHT_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD)) : null;
 
         if (!ENABLED) {
             status = "disabled";

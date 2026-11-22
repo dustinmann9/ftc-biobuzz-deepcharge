@@ -45,6 +45,8 @@ public class AimingDm {
     private Alliance alliance = Alliance.RED;
     /** null = automatic (our HIVE's up CELL); otherwise the CELL the driver picked. */
     private Cell override;
+    /** Always this CELL, whatever the HIVE state (the shooting test); null = normal. */
+    private Cell fixedTarget;
     /** The CELL being aimed at. */
     private Cell cell = Cell.RED_SCORING;
     private boolean goodShot;
@@ -57,6 +59,17 @@ public class AimingDm {
 
     public Alliance alliance() {
         return alliance;
+    }
+
+    public TagCameraDm camera() {
+        return camera;
+    }
+
+    /** Aim at this CELL only (and pick its alliance). Call before startInit(). */
+    public void setFixedTarget(Cell target) {
+        fixedTarget = target;
+        alliance = Alliance.of(target);
+        cell = target;
     }
 
     /** Start of INIT: Pedro to our match start, and start learning where the CELLs are. */
@@ -98,7 +111,7 @@ public class AimingDm {
         camera.update();
         hive.update(camera);
 
-        Cell target = override;
+        Cell target = fixedTarget != null ? fixedTarget : override;
         if (target == null) {
             target = hive.up(alliance);
         }
@@ -139,6 +152,11 @@ public class AimingDm {
 
     public String aimSource() {
         return tracker.aimSource();
+    }
+
+    /** How far the front points from the target, degrees, + = target to the left. NaN = none. */
+    public double aimErrorDeg(DriveTrainDm drive) {
+        return tracker.hasTarget() ? tracker.aimErrorDeg(drive.pose()) : Double.NaN;
     }
 
     public boolean goodShot() {
@@ -229,6 +247,34 @@ public class AimingDm {
         recorder.put("target_robot_bearing", robot == null ? null : robot.bearingDeg);
         recorder.put("target_height", robot == null ? null : robot.heightIn);
 
+        for (String event : events) {
+            recorder.event(event);
+        }
+        events.clear();
+    }
+
+    /** Just the camera's view of the target CELL (no odometry): for the shooting test. */
+    public void recordCamera(MatchRecorderDm recorder, DriveTrainDm drive) {
+        camera.record(recorder);
+        AprilTagClusterDetection cluster = camera.cluster(cell);
+        boolean seen = cluster != null && cluster.ftcPose != null;
+        TagCameraDm.FromRobot robot = seen ? TagCameraDm.fromRobot(cluster) : null;
+        recorder.put("target_cell", cell.toString());
+        recorder.put("cluster_seen", seen);
+        recorder.put("cluster_pct", seen ? cluster.percentClusterFound : null);
+        recorder.put("cluster_age_ms", seen ? TagCameraDm.ageMs(cluster) : null);
+        recorder.put("cam_range", seen ? cluster.ftcPose.range : null);
+        recorder.put("cam_bearing", seen ? cluster.ftcPose.bearing : null);
+        recorder.put("cam_elevation", seen ? cluster.ftcPose.elevation : null);
+        recorder.put("cam_yaw", seen ? cluster.ftcPose.yaw : null);
+        recorder.put("cam_x", seen ? cluster.ftcPose.x : null);
+        recorder.put("cam_y", seen ? cluster.ftcPose.y : null);
+        recorder.put("cam_z", seen ? cluster.ftcPose.z : null);
+        recorder.put("robot_range", robot == null ? null : robot.rangeIn);
+        recorder.put("robot_bearing", robot == null ? null : robot.bearingDeg);
+        recorder.put("target_height", robot == null ? null : robot.heightIn);
+        recorder.put("aim_source", tracker.aimSource());
+        recorder.put("aim_error_deg", tracker.hasTarget() ? tracker.aimErrorDeg(drive.pose()) : null);
         for (String event : events) {
             recorder.event(event);
         }

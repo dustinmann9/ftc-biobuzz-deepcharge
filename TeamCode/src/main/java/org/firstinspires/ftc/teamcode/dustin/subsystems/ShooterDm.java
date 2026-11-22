@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
+import org.firstinspires.ftc.teamcode.dustin.lib.HardwareDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 
 /**
@@ -54,6 +55,12 @@ public class ShooterDm implements SubsystemDm {
     public static boolean BOTTOM_REVERSED = true;
     /** false = only shooterTop is powered (for re-checking directions). Checked: both work together. */
     public static boolean BOTTOM_ENABLED = true;
+    /**
+     * Which encoder measures the flywheel: AUTO (whichever motor is actually turning, so one
+     * motor in either port works), TOP or BOTTOM. The hub can't tell an empty motor port from a
+     * working one, but an encoder that never moves gives it away.
+     */
+    public static String RPM_SOURCE = "AUTO";
     /** Encoder ticks per motor output revolution. goBILDA 5202/5203 bare (6000 RPM) = 28. */
     public static double TICKS_PER_REV = 28;
 
@@ -89,6 +96,9 @@ public class ShooterDm implements SubsystemDm {
     private double power = 0;
     // This loop's readings, kept for the match recording so it doesn't ask the hub again.
     private double measuredRpm = 0;
+    private double topRpm = 0, bottomRpm = 0;
+    private boolean autoBottom = false;
+    private String rpmFrom = "none";
     private boolean gateOpen = false;
     private double volts = NOMINAL_VOLTS;
     private final ElapsedTime voltageTimer = new ElapsedTime();
@@ -100,25 +110,27 @@ public class ShooterDm implements SubsystemDm {
     private final boolean bottomReversedUsed = BOTTOM_REVERSED;
 
     public ShooterDm(HardwareMap hardwareMap) {
-        top = ENABLED ? hardwareMap.tryGet(DcMotorEx.class, TOP_NAME) : null;
-        bottom = ENABLED ? hardwareMap.tryGet(DcMotorEx.class, BOTTOM_NAME) : null;
-        setUp(top, TOP_REVERSED);
-        setUp(bottom, BOTTOM_REVERSED);
+        top = ENABLED ? HardwareDm.get(hardwareMap, DcMotorEx.class, TOP_NAME, m -> setUp(m, TOP_REVERSED)) : null;
+        bottom = ENABLED ? HardwareDm.get(hardwareMap, DcMotorEx.class, BOTTOM_NAME, m -> setUp(m, BOTTOM_REVERSED)) : null;
 
-        gate = ENABLED && USE_GATE ? hardwareMap.tryGet(CRServo.class, GATE_NAME) : null;
-        if (gate != null) {
-            gate.setDirection(GATE_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-        }
+        gate = ENABLED && USE_GATE ? HardwareDm.get(hardwareMap, CRServo.class, GATE_NAME, s -> s.setDirection(
+                GATE_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD)) : null;
 
         VoltageSensor found = null;
-        for (VoltageSensor sensor : hardwareMap.voltageSensor) {
-            found = sensor;
-            break;
+        try {
+            for (VoltageSensor sensor : hardwareMap.voltageSensor) {
+                found = sensor;
+                break;
+            }
+        } catch (RuntimeException ignored) {
+            // no battery reading: assume NOMINAL_VOLTS
         }
         battery = found;
 
         if (!ENABLED) {
             status = "disabled";
+        } else if (top == null && bottom == null) {
+            status = "MISSING both '" + TOP_NAME + "' and '" + BOTTOM_NAME + "' in robot config";
         } else if (top == null || bottom == null || (USE_GATE && gate == null)) {
             status = "MISSING" + (top == null ? " '" + TOP_NAME + "'" : "")
                     + (bottom == null ? " '" + BOTTOM_NAME + "'" : "")
@@ -155,18 +167,68 @@ public class ShooterDm implements SubsystemDm {
         this.fireRequested = fire;
     }
 
-    /** Measured flywheel speed (shooterTop's encoder), or 0 if it's missing. */
+    /** Measured flywheel speed as of the last update(), from the encoder RPM_SOURCE picks. */
     public double getRPM() {
-        return top == null ? 0 : top.getVelocity() * 60.0 / TICKS_PER_REV;
+        return measuredRpm;
     }
 
-    /** shooterBottom's encoder, if its cable is plugged in -- should match getRPM(). */
+    /** shooterBottom's encoder as of the last update() (0 = missing or not plugged in). */
     public double getBottomRPM() {
-        return bottom == null ? 0 : bottom.getVelocity() * 60.0 / TICKS_PER_REV;
+        return bottomRpm;
+    }
+
+    /** Power sent to the motors in the last update(), 0 to 1. */
+    public double getPower() {
+        return power;
+    }
+
+    /** Which encoder getRPM() used last: TOP_NAME, BOTTOM_NAME or "none". */
+    public String rpmFrom() {
+        return rpmFrom;
+    }
+
+    private boolean noWheel() {
+        return top == null && bottom == null;
+    }
+
+    /** Reads both encoders and picks one (RPM_SOURCE). */
+    private void readEncoders() {
+        topRpm = read(top);
+        bottomRpm = read(bottom);
+        boolean useBottom;
+        if ("BOTTOM".equals(RPM_SOURCE)) {
+            useBottom = true;
+        } else if ("TOP".equals(RPM_SOURCE)) {
+            useBottom = false;
+        } else {
+            // AUTO: the one that is turning; if neither is, keep the last choice.
+            if (Math.abs(bottomRpm) > Math.abs(topRpm) + 50) {
+                autoBottom = true;
+            } else if (Math.abs(topRpm) > Math.abs(bottomRpm) + 50) {
+                autoBottom = false;
+            }
+            useBottom = autoBottom || top == null;
+        }
+        if (useBottom && bottom == null) {
+            useBottom = false;
+        }
+        measuredRpm = useBottom ? bottomRpm : topRpm;
+        rpmFrom = noWheel() ? "none" : useBottom ? BOTTOM_NAME : TOP_NAME;
+    }
+
+    private double read(DcMotorEx motor) {
+        if (motor == null) {
+            return 0;
+        }
+        try {
+            return motor.getVelocity() * 60.0 / TICKS_PER_REV;
+        } catch (RuntimeException error) {
+            return 0;
+        }
     }
 
     public boolean atSpeed() {
-        if (top == null) {
+        if (noWheel()) {
             return spinning;   // no wheel to measure: pretend, so the controls stay testable
         }
         return spinning && !encoderFault && Math.abs(getRPM() - TARGET_RPM) < RPM_TOLERANCE;
@@ -193,9 +255,9 @@ public class ShooterDm implements SubsystemDm {
             voltageTimer.reset();
         }
 
-        double rpm = getRPM();
-        measuredRpm = rpm;
-        if (!spinning || TARGET_RPM <= 0 || top == null || encoderFault) {
+        readEncoders();
+        double rpm = measuredRpm;
+        if (!spinning || TARGET_RPM <= 0 || noWheel() || encoderFault) {
             power = 0;
         } else {
             double feedforward = (KV * TARGET_RPM + KS) * NOMINAL_VOLTS / volts;
@@ -205,8 +267,8 @@ public class ShooterDm implements SubsystemDm {
             // or the controller would push harder and harder to "catch up".
             if (rpm < -100) {
                 encoderFault = true;
-                faultReason = "'" + TOP_NAME + "' reads BACKWARDS (" + Math.round(rpm)
-                        + " RPM) -- encoder cable in the wrong port, or swapped with " + BOTTOM_NAME;
+                faultReason = "'" + rpmFrom + "' reads BACKWARDS (" + Math.round(rpm)
+                        + " RPM) -- flip its _REVERSED setting, or the encoder cable is in the wrong port";
                 power = 0;
             }
             // Driven hard but not turning: the encoder cable is probably out. Stop, don't run away.
@@ -214,7 +276,8 @@ public class ShooterDm implements SubsystemDm {
                 stalledTimer.reset();
             } else if (stalledTimer.seconds() > 1.5) {
                 encoderFault = true;
-                faultReason = "'" + TOP_NAME + "' reads ~0 RPM -- check its encoder cable";
+                faultReason = "no shooter encoder turns (top " + Math.round(topRpm) + ", bottom "
+                        + Math.round(bottomRpm) + " RPM) -- check the motor and its encoder cable";
                 power = 0;
             }
         }
@@ -238,8 +301,10 @@ public class ShooterDm implements SubsystemDm {
         if (encoderFault) {
             dashboard.addData("ENCODER FAULT", faultReason + "; flywheel stopped. Fix, then turn it off and on");
         }
-        dashboard.addData("RPM (actual / target)", Math.round(getRPM()) + " / " + Math.round(TARGET_RPM));
-        dashboard.addData("Bottom encoder RPM", Math.round(getBottomRPM()) + "  (0 = cable not plugged in)");
+        dashboard.addData("RPM (actual / target)", Math.round(getRPM()) + " / " + Math.round(TARGET_RPM)
+                + "  from " + rpmFrom + " (" + RPM_SOURCE + ")");
+        dashboard.addData("Encoders top / bottom", Math.round(topRpm) + " / " + Math.round(bottomRpm)
+                + " RPM  (0 = no motor there, or cable out)");
         dashboard.addData("Power / battery", Math.round(power * 100) / 100.0 + " / " + Math.round(volts * 10) / 10.0 + " V");
         dashboard.addData("Bottom motor", BOTTOM_ENABLED ? "powered" : "OFF (BOTTOM_ENABLED = false)");
         dashboard.addData("TOP / BOTTOM_REVERSED (used at INIT)", topReversedUsed + " / " + bottomReversedUsed);
@@ -258,8 +323,11 @@ public class ShooterDm implements SubsystemDm {
     public void record(MatchRecorderDm recorder) {
         recorder.put("shooter_spinning", spinning);
         recorder.put("shooter_target_rpm", spinning ? TARGET_RPM : 0.0);
-        recorder.put("shooter_rpm", top == null ? null : measuredRpm);
-        recorder.put("shooter_at_speed", top != null && spinning && !encoderFault
+        recorder.put("shooter_rpm", noWheel() ? null : measuredRpm);
+        recorder.put("shooter_rpm_top", topRpm);
+        recorder.put("shooter_rpm_bottom", bottomRpm);
+        recorder.put("shooter_rpm_from", rpmFrom);
+        recorder.put("shooter_at_speed", !noWheel() && spinning && !encoderFault
                 && Math.abs(measuredRpm - TARGET_RPM) < RPM_TOLERANCE);
         recorder.put("shooter_power", power);
         recorder.put("shooter_encoder_fault", encoderFault);
