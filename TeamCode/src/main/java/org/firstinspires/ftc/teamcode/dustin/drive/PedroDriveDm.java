@@ -43,7 +43,7 @@ public class PedroDriveDm implements DriveTrainDm {
      * A pose change bigger than this in one loop, not made by setPose(), is recorded as a pose
      * jump: a slipping or bouncing odometry pod, a Pinpoint glitch, or a hit. Inches / degrees.
      */
-    public static double POSE_JUMP_IN = 3;
+    public static double POSE_JUMP_IN = 6;   // 3 in flagged fast driving (75 in/s at 40 ms loops)
     public static double HEADING_JUMP_DEG = 20;
 
     private final Follower follower;

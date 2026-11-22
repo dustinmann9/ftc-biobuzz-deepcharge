@@ -140,6 +140,24 @@ Plan: two shooters, physically separate, each with its own motors and transport/
 - [ ] Turn the shot rows into the table that replaces `vision/ShotWindowDm` (distance, angle,
       RPM -> made or missed).
 
+## Found in the recordings (2026-11-22 review)
+
+- [ ] **Panels froze the OpMode for up to 2.1 s** (club day, hub-clock 05-21 16:22-16:23: stalls
+      of 1.8, 2.1, 1.2 s). Each time the hub log shows the OpMode waiting on Panels' web server
+      ("Long monitor contention with owner NanoHttpd") right after a browser connection broke
+      ("Broken pipe"). The motors keep their last power meanwhile: a robot that ignores the
+      sticks, like competition 1's haywire match. For now: close Panels on every laptop and phone
+      while driving, unless it's needed. Code: a DashboardDm switch to stop sending to Panels
+      (Driver Station only), or send at a few Hz, and keep it off for matches.
+- [ ] **Pinpoint glitches are still happening:** 19 I2C errors on the club day and 2026-11-22. One
+      (club day, 16:16:34) came with a 97 in, 62 deg pose jump; another (16:11:36) was a 45 in
+      out-and-back in one loop with no I2C error logged. Check the Pinpoint cable again (see
+      "Pinpoint I2C" above), and reject single-loop pose outliers in PedroDriveDm (see "Pinpoint
+      fallback").
+- [ ] **Battery got down to 9.1-9.5 V** at the end of the 2026-11-22 session (robot sitting
+      still at the start): swap to a charged battery sooner; BATTERY LOW events flag it.
+- [x] POSE_JUMP_IN raised from 3 to 6 in: 3 in per loop is just fast driving.
+
 ## Transport servo (transportLeft) died
 
 Found 2026-11-22: it doesn't turn on any port (cable-swap test), though the code commands it
