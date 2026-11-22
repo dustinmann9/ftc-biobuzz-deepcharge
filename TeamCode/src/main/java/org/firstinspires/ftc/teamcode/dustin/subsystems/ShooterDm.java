@@ -66,8 +66,13 @@ public class ShooterDm implements SubsystemDm {
 
     // Live-editable in Panels.
     public static double TARGET_RPM = 2550;
-    /** Power per RPM at NOMINAL_VOLTS. ~1 / free speed: 6000 RPM motor -> about 0.00017. */
-    public static double KV = 0.00017;
+    /**
+     * Power per RPM at NOMINAL_VOLTS. Measured 2026-11-22 with one motor (shooterBottom) and the
+     * hood fitted: 77% power at 11.3 V held ~1350 RPM -> 0.0005. (A free-spinning bare 6000 RPM
+     * motor would be about 0.00017.) Re-measure after mechanical changes: KP = KI = 0, raise KV
+     * until the actual RPM matches the target.
+     */
+    public static double KV = 0.0005;
     /** Extra power to overcome friction. */
     public static double KS = 0.02;
     /** Power per RPM of error -- how hard it pushes to catch up after a shot. */
