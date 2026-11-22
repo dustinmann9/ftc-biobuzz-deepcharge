@@ -95,6 +95,20 @@ The Control Hub's own log (`/sdcard/robotControllerLog.txt`) showed both of thes
 - [ ] **Hub current logging.** Log each hub's total current in the recorder. Voltage drop divided
       by current gives the robot's real resistance, which shows a battery or connector going bad.
 
+- [ ] **Smooth out the power draw (drivetrain + flywheel).** Every flywheel spin-up drops the
+      battery about 1.1 V (2026-11-22 recordings: 12.0 -> 10.9 V within 1.5 s, ~9 A through
+      ~0.12 ohm). Hard driving on top of that can stack into a 2+ V drop, and below ~9-10 V the
+      hubs and camera can drop out. Ideas to weigh:
+  - Spin the flywheel up early (it's already at speed when needed) and keep it spinning between
+    shots, so the big spin-up current happens once, not every volley.
+  - Ramp the flywheel up over ~0.5 s instead of asking for full power at once.
+  - A shared current budget: while the flywheel spins up or recovers, cap drivetrain
+    acceleration (a slew rate on wheel power; Total Chaos's drive slew rate cut their dip from
+    9.5 V to ~10.5 V), and the reverse during hard drive starts.
+  - A recovery boost (full power when well under target) recovers faster but makes the dips
+    deeper; check it against the battery before keeping it.
+  - Measure first: hub current logging (above) plus the existing battery_v column shows which
+    loads stack, and per-battery spin-up drops show which batteries are worn.
 ## Shooter redesign (after the mechanical work)
 
 Current state (2026-11-16): the flywheels are off the robot. The two shooter motors and gears are
