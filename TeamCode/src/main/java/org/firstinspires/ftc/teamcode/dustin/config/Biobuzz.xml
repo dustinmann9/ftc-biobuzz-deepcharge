@@ -15,6 +15,7 @@
             <ContinuousRotationServo name="transportRight" port="1" />
             <ContinuousRotationServo name="transportLeft" port="2" />
             <Servo name="flowerGate" port="3" />
+            <Servo name="hood" port="4" />
             <ControlHubImuBHI260AP name="imu" port="0" bus="0" />
             <goBILDAPinpoint name="pinpoint" port="1" bus="1" />
         </LynxModule>
