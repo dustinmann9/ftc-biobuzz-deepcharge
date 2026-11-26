@@ -20,5 +20,5 @@ public class DriverSettingsDm {
      */
     public static boolean ALLOW_BROWSER_GAMEPAD = false;
     /** Operator D-pad Right/Left moves the hood this many degrees per press. */
-    public static double HOOD_STEP_DEG = 0.1;
+    public static double HOOD_STEP_DEG = 1.0;
 }

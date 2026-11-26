@@ -13,9 +13,13 @@ import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
  * The adjustable launch hood: a torque servo (position mode) turning the hood through gearing,
  * configured as a Servo named "hoodGears" (Expansion Hub 2, servo port 5).
  *
- * The launch range is small, so the hood moves in tiny steps (0.1 degree by default). With the
- * placeholder calibration that's a servo step of 0.001, about 2 microseconds of pulse: close to
- * what a servo notices, so it may take a few presses before it visibly moves.
+ * The TeleOps move it 1 degree per press (0.1 was too small to see). With the placeholder
+ * calibration that's a servo step of 0.01.
+ *
+ * A position servo reports nothing back: the code knows only where it last told the hood to go,
+ * not where it is. The servo's own positions are absolute (0.5 is always the same shaft angle),
+ * so moving the hood by hand doesn't change the calibration -- at PLAY the servo simply drives
+ * back to the commanded spot. Re-calibrate if the gears are ever un-meshed and put back.
  *
  * Angles come from a two-point calibration: set the hood to two servo positions, measure the
  * launch angle at each with a protractor, and enter them as CAL_POS_A / CAL_ANGLE_A and

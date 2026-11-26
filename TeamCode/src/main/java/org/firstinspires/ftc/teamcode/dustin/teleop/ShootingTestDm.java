@@ -64,7 +64,7 @@ public class ShootingTestDm extends LinearOpMode {
     public static double START_ANGLE_DEG = 45;
     /** Flywheel target at INIT; D-pad Left/Right changes it from there. */
     public static double START_RPM = 1800;
-    public static double ANGLE_STEP_DEG = 0.1;
+    public static double ANGLE_STEP_DEG = 1.0;
     public static double RPM_STEP = 25;
     public static double MIN_RPM = 0;
     public static double MAX_RPM = 6000;
