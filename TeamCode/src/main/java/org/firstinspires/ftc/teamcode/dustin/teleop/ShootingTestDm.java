@@ -13,6 +13,7 @@ import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.GuardDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.LogDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.HoodDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.IntakeDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.ShooterDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm;
@@ -27,8 +28,10 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  * Shooting test: shoot at the RED SCORING CELL (tags 30-33) from different spots, launch angles
  * and flywheel speeds, and mark which shots went in, to build the shot table.
  *
- * The launch angle isn't measured by the robot: set the hood by hand to a marked angle and keep
- * the number on the Driver Station the same (D-pad Up/Down). It's recorded with every shot.
+ * The hood is servo-driven (subsystems/HoodDm): D-pad Up/Down moves it ANGLE_STEP_DEG at a time,
+ * from PLAY on. The angle shown comes from HoodDm's calibration (a guess until it's measured);
+ * the servo position is recorded with every shot too, and is the number to trust. Without the
+ * hood servo the angle is just a number to set by hand, as before.
  *
  * GAMEPAD 1 (everything):
  *   left stick        drive (field-centric by default), right stick X  turn
@@ -36,7 +39,7 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *   left stick click  intake + transportLeft on / off (balls come in and wait)
  *   X (hold)          feed: transportRight into the flywheel (+ intake on). Each press is a shot
  *   right stick click flywheel on / off
- *   D-pad Up / Down   launch angle + / - ANGLE_STEP_DEG (what the hood is set to by hand)
+ *   D-pad Up / Down   hood angle + / - ANGLE_STEP_DEG
  *   D-pad Right / Left flywheel speed + / - RPM_STEP (25)
  *   L1 + R1 + L2 + R2 together   mark the last shot MADE (the gamepad rumbles)
  *   Y                 mark the last shot MISSED
@@ -74,6 +77,7 @@ public class ShootingTestDm extends LinearOpMode {
     private IntakeDm intake;
     private TransportDm transport;
     private ShooterDm shooter;
+    private HoodDm hood;
     private AimingDm aiming;
     private MatchRecorderDm recorder;
     private GuardDm guard;
@@ -110,7 +114,8 @@ public class ShootingTestDm extends LinearOpMode {
             "cam_elevation", "cam_yaw", "robot_range", "robot_bearing", "target_height",
             "aim_source", "aim_error_deg", "secs_since_feed",
             "feed_angle_deg", "feed_target_rpm", "feed_rpm_avg", "feed_cam_range", "feed_cam_bearing",
-            "feed_robot_range", "feed_robot_bearing", "feed_target_height", "feed_aim_error_deg"};
+            "feed_robot_range", "feed_robot_bearing", "feed_target_height", "feed_aim_error_deg",
+            "hood_pos", "hood_calibrated", "feed_hood_pos"};
 
     private long feedNanos;
     private final com.qualcomm.robotcore.util.ElapsedTime sinceStart = new com.qualcomm.robotcore.util.ElapsedTime();
@@ -123,18 +128,20 @@ public class ShootingTestDm extends LinearOpMode {
         intake = new IntakeDm(hardwareMap);
         transport = new TransportDm(hardwareMap);
         shooter = new ShooterDm(hardwareMap);
+        hood = new HoodDm(hardwareMap);
         aiming = new AimingDm(hardwareMap);
         aiming.setFixedTarget(TARGET);
         battery = new BatteryDm(hardwareMap);
 
         recorder = new MatchRecorderDm("dm_shooting_test", battery);
-        recorder.watchSettings(ShootingTestDm.class, DriverSettingsDm.class, IntakeDm.class,
+        recorder.watchSettings(ShootingTestDm.class, HoodDm.class, DriverSettingsDm.class, IntakeDm.class,
                 TransportDm.class, ShooterDm.class, TagCameraDm.class, TargetTrackerDm.class,
                 ShotWindowDm.class, MatchRecorderDm.class);
         guard = new GuardDm(recorder);
         shots = new CsvLoggerDm("dm_shots", SHOT_COLUMNS);
         LogDm.info("Shooting Test INIT, shots to %s", shots.file());
-        angleDeg = START_ANGLE_DEG;
+        hood.setAngle(START_ANGLE_DEG);
+        angleDeg = hood.present() ? hood.angleDeg() : START_ANGLE_DEG;
         ShooterDm.TARGET_RPM = START_RPM;
         try {
             runRecorded();
@@ -174,6 +181,7 @@ public class ShootingTestDm extends LinearOpMode {
         }
 
         aiming.finishInit();
+        hood.enable();
         recorder.setPhase("RUN");
         running = true;
         driverForwardHeading = drive.heading();
@@ -188,6 +196,7 @@ public class ShootingTestDm extends LinearOpMode {
             marks();
             showTop();
             guard.run("shooter", () -> shooter.report(dashboard));
+            guard.run("hood", () -> hood.report(dashboard));
             guard.run("intake", () -> intake.report(dashboard));
             guard.run("transport", () -> transport.report(dashboard));
             guard.run("camera", () -> aiming.report(dashboard, drive));
@@ -210,12 +219,16 @@ public class ShootingTestDm extends LinearOpMode {
 
     /** D-pad: launch angle (what the hood is set to by hand) and flywheel speed. */
     private void adjustSettings() {
-        if (angleUp.pressed()) {
-            angleDeg += ANGLE_STEP_DEG;
-            recorder.event(String.format("angle %.1f", angleDeg));
-        } else if (angleDown.pressed()) {
-            angleDeg -= ANGLE_STEP_DEG;
-            recorder.event(String.format("angle %.1f", angleDeg));
+        if (angleUp.pressed() || angleDown.pressed()) {
+            double step = angleUp.pressed() ? ANGLE_STEP_DEG : -ANGLE_STEP_DEG;
+            if (hood.present()) {
+                hood.nudge(step);
+                angleDeg = hood.angleDeg();
+            } else {
+                angleDeg += step;
+            }
+            recorder.event(String.format("angle %.1f (hood servo %.3f%s)", angleDeg, hood.position(),
+                    hood.atLimit() ? ", at end stop" : ""));
         }
         if (rpmUp.pressed()) {
             ShooterDm.TARGET_RPM = Math.min(MAX_RPM, ShooterDm.TARGET_RPM + RPM_STEP);
@@ -273,6 +286,7 @@ public class ShootingTestDm extends LinearOpMode {
         guard.run("intake", intake::update);
         guard.run("transport", transport::update);
         guard.run("shooter", shooter::update);
+        guard.run("hood", hood::update);
     }
 
     /** FEED, MADE and MISS rows in the shot file. */
@@ -335,12 +349,17 @@ public class ShootingTestDm extends LinearOpMode {
                 isMark && feedNanos != 0 ? round((System.nanoTime() - feedNanos) / 1e9) : "",
                 f == null ? "" : f[2], f == null ? "" : f[3], f == null ? "" : f[4], f == null ? "" : f[10],
                 f == null ? "" : f[11], f == null ? "" : f[14], f == null ? "" : f[15], f == null ? "" : f[16],
-                f == null ? "" : f[18]};
+                f == null ? "" : f[18],
+                round3(hood.position()), HoodDm.CALIBRATED, f == null ? "" : f[29]};
     }
 
     /** The lines the drivers need, at the top of the Driver Station. */
     private void showTop() {
-        dashboard.addLine(String.format("ANGLE  %.1f deg   (D-pad Up/Down; set the hood to match)", angleDeg));
+        dashboard.addLine(hood.present()
+                ? String.format("HOOD  %.1f deg%s, servo %.3f%s%s   (D-pad Up/Down)", angleDeg,
+                        HoodDm.CALIBRATED ? "" : " (uncalibrated)", hood.position(),
+                        hood.atLimit() ? " END STOP" : "", running && !hood.settled() ? " moving" : "")
+                : String.format("ANGLE  %.1f deg   (no hood servo: set the hood by hand to match)", angleDeg));
         dashboard.addLine(String.format("FLYWHEEL  %s  %.0f target / %.0f actual RPM, power %.0f%%  %s  (D-pad L/R, RS click)",
                 shooter.isSpinning() ? "ON" : "OFF", ShooterDm.TARGET_RPM, shooter.getAvgRPM(),
                 shooter.getPower() * 100, shooter.isPowerMaxed() ? "POWER MAXED"
@@ -360,6 +379,7 @@ public class ShootingTestDm extends LinearOpMode {
 
     private void recordLoop() {
         recorder.put("angle_deg", angleDeg);
+        guard.run("hood", () -> hood.record(recorder));
         recorder.put("buttons", buttonsDown(gamepad1));
         recorder.put("gamepad_id", gamepad1.getGamepadId());
         recorder.put("aim_held", running && aim.down());
@@ -396,6 +416,10 @@ public class ShootingTestDm extends LinearOpMode {
 
     private static double deadzone(double stick) {
         return Math.abs(stick) < DriverSettingsDm.STICK_DEADZONE ? 0.0 : stick;
+    }
+
+    private static double round3(double value) {
+        return Math.round(value * 1000) / 1000.0;
     }
 
     private static double round(double value) {

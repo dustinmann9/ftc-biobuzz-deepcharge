@@ -25,7 +25,7 @@ public class TransportDm implements SubsystemDm {
     public static boolean ENABLED = true;
     public static String LEFT_NAME = "transportLeft";
     public static String RIGHT_NAME = "transportRight";
-    public static boolean LEFT_REVERSED = false;
+    public static boolean LEFT_REVERSED = true;   // replacement servo (2026-11-25) turns the other way
     public static boolean RIGHT_REVERSED = false;
 
     public static double FEED_POWER = 1.0;

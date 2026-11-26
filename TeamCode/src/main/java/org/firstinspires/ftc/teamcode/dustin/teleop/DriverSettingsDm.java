@@ -19,4 +19,6 @@ public class DriverSettingsDm {
      * the driver's stick, so a drifting or forgotten browser controller takes over the robot.
      */
     public static boolean ALLOW_BROWSER_GAMEPAD = false;
+    /** Operator D-pad Right/Left moves the hood this many degrees per press. */
+    public static double HOOD_STEP_DEG = 1;
 }

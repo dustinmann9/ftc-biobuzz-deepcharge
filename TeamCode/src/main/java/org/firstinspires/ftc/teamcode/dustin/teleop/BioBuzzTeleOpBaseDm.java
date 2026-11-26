@@ -15,6 +15,7 @@ import org.firstinspires.ftc.teamcode.dustin.drive.PedroDriveDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.LogDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.FlowerGateDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.HoodDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.IndicatorLightsDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.IntakeDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.ShooterDm;
@@ -67,6 +68,7 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  *                     were off (they stay on until right bumper). No speed check -- wait for
  *                     "Ready to fire" before holding X for the best first shot.
  *   Y (hold)          flower gate down (FlowerGate.ROTATED_POSITION); let go = up
+ *   D-pad Right/Left  hood up / down HOOD_STEP_DEG (subsystems/HoodDm; from PLAY on)
  *
  * Brake/coast is START_IN_BRAKE_MODE in Panels (DirectMecanumDrive).
  *
@@ -89,6 +91,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
     private TransportDm transport;
     private ShooterDm shooter;
     private FlowerGateDm flowerGate;
+    private HoodDm hood;
     private AimingDm aiming;
     private boolean running;
     private boolean wasAtShot;
@@ -124,6 +127,8 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
     private final ButtonDm shooterStop    = buttons.add(() -> operator.dpad_down);
     private final ButtonDm shoot          = buttons.add(() -> operator.x);
     private final ButtonDm flower         = buttons.add(() -> operator.y);
+    private final ButtonDm hoodUp         = buttons.add(() -> operator.dpad_right);
+    private final ButtonDm hoodDown       = buttons.add(() -> operator.dpad_left);
 
     @Override
     public void runOpMode() {
@@ -134,13 +139,14 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         transport = new TransportDm(hardwareMap);
         shooter = new ShooterDm(hardwareMap);
         flowerGate = new FlowerGateDm(hardwareMap);
+        hood = new HoodDm(hardwareMap);
         aiming = new AimingDm(hardwareMap);
         logHardware();
 
         recorder = new MatchRecorderDm("dm_teleop_" + drive.name().toLowerCase().replaceAll("[^a-z]+", "_")
                 .replaceAll("_$", ""), new BatteryDm(hardwareMap));
         recorder.watchSettings(DriverSettingsDm.class, PedroDriveDm.class, IntakeDm.class,
-                TransportDm.class, ShooterDm.class, FlowerGateDm.class, TagCameraDm.class,
+                TransportDm.class, ShooterDm.class, FlowerGateDm.class, HoodDm.class, TagCameraDm.class,
                 TargetTrackerDm.class, HiveStateDm.class, ShotWindowDm.class,
                 IndicatorLightsDm.class, MatchRecorderDm.class);
         LogDm.info("OpMode %s INIT", getClass().getSimpleName());
@@ -202,6 +208,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         }
 
         aiming.finishInit();
+        hood.enable();
         recorder.setPhase("RUN");
         running = true;
         driverForwardHeading = drive.heading();
@@ -340,6 +347,12 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         guard.run("transport", () -> transport.update());
         guard.run("shooter", () -> shooter.update());
         guard.run("flowerGate", () -> flowerGate.update());
+        if (hoodUp.pressed()) {
+            hood.nudge(DriverSettingsDm.HOOD_STEP_DEG);
+        } else if (hoodDown.pressed()) {
+            hood.nudge(-DriverSettingsDm.HOOD_STEP_DEG);
+        }
+        guard.run("hood", () -> hood.update());
     }
 
     private void updateDashboard() {
@@ -359,6 +372,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         guard.run("transport", () -> transport.report(dashboard));
         guard.run("shooter", () -> shooter.report(dashboard));
         guard.run("flowerGate", () -> flowerGate.report(dashboard));
+        guard.run("hood", () -> hood.report(dashboard));
         guard.run("camera", () -> aiming.report(dashboard, drive));
 
         dashboard.update();
@@ -398,6 +412,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         guard.run("transport", () -> transport.record(recorder));
         guard.run("shooter", () -> shooter.record(recorder));
         guard.run("flowerGate", () -> flowerGate.record(recorder));
+        guard.run("hood", () -> hood.record(recorder));
         guard.run("camera", () -> aiming.record(recorder, drive));
 
         int gamepadId = gamepad1.getGamepadId();
@@ -431,6 +446,8 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             wasAtShot = atShot;
             eventIf(flower.pressed(), "flower gate down");
             eventIf(flower.released(), "flower gate up");
+            eventIf(hoodUp.pressed() || hoodDown.pressed(), String.format("hood %.1f deg (servo %.3f)",
+                    hood.angleDeg(), hood.position()));
         }
         recorder.endLoop();
     }
