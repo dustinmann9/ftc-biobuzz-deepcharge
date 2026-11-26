@@ -64,7 +64,7 @@ public class ShootingTestDm extends LinearOpMode {
     public static double START_ANGLE_DEG = 45;
     /** Flywheel target at INIT; D-pad Left/Right changes it from there. */
     public static double START_RPM = 1800;
-    public static double ANGLE_STEP_DEG = 1;
+    public static double ANGLE_STEP_DEG = 0.1;
     public static double RPM_STEP = 25;
     public static double MIN_RPM = 0;
     public static double MAX_RPM = 6000;
@@ -338,7 +338,7 @@ public class ShootingTestDm extends LinearOpMode {
         boolean isMark = !result.equals("FEED");
         Object[] f = isMark && atFeed != null ? atFeed : null;
         return new Object[] {
-                Math.round(sinceStart.milliseconds()), result, angleDeg, ShooterDm.TARGET_RPM,
+                Math.round(sinceStart.milliseconds()), result, round(angleDeg), ShooterDm.TARGET_RPM,
                 round(shooter.getAvgRPM()), round(shooter.getPower()), round(battery.getVoltage()),
                 seen, seen ? cluster.percentClusterFound : "", seen ? round(TagCameraDm.ageMs(cluster)) : "",
                 seen ? round(cluster.ftcPose.range) : "", seen ? round(cluster.ftcPose.bearing) : "",

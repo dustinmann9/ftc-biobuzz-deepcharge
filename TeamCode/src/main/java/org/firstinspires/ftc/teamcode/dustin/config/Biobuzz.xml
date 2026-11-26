@@ -6,6 +6,7 @@
             <goBILDA5202SeriesMotor name="backRight" port="1" />
             <goBILDA5202SeriesMotor name="intake" port="2" />
             <goBILDA5202SeriesMotor name="frontRight" port="3" />
+            <Servo name="hoodGears" port="5" />
         </LynxModule>
         <LynxModule name="Control Hub" port="173">
             <goBILDA5202SeriesMotor name="frontLeft" port="0" />
@@ -15,7 +16,6 @@
             <ContinuousRotationServo name="transportRight" port="1" />
             <ContinuousRotationServo name="transportLeft" port="2" />
             <Servo name="flowerGate" port="3" />
-            <Servo name="hood" port="4" />
             <ControlHubImuBHI260AP name="imu" port="0" bus="0" />
             <goBILDAPinpoint name="pinpoint" port="1" bus="1" />
         </LynxModule>

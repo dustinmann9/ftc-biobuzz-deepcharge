@@ -11,7 +11,11 @@ import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 
 /**
  * The adjustable launch hood: a torque servo (position mode) turning the hood through gearing,
- * configured as a Servo named "hood" (Control Hub servo port 4).
+ * configured as a Servo named "hoodGears" (Expansion Hub 2, servo port 5).
+ *
+ * The launch range is small, so the hood moves in tiny steps (0.1 degree by default). With the
+ * placeholder calibration that's a servo step of 0.001, about 2 microseconds of pulse: close to
+ * what a servo notices, so it may take a few presses before it visibly moves.
  *
  * Angles come from a two-point calibration: set the hood to two servo positions, measure the
  * launch angle at each with a protractor, and enter them as CAL_POS_A / CAL_ANGLE_A and
@@ -30,7 +34,7 @@ import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 public class HoodDm implements SubsystemDm {
 
     public static boolean ENABLED = true;
-    public static String NAME = "hood";
+    public static String NAME = "hoodGears";
     public static boolean REVERSED = false;
 
     // Two-point calibration (placeholders until measured).
