@@ -3,6 +3,43 @@
 Work for `BioBuzz TeleOp (Dustin)` and what comes after it. See `readme.md` for how this folder
 is kept separate from the rest of the code.
 
+## Where things stand (2026-11-27)
+
+- Branch `dustin-dev` (local only, never pushed; 42 commits on Raj's master `be9fe4f`). The robot
+  runs `f37453b`. OpModes, group "Dustin": BioBuzz TeleOp, Camera Test, Shooting Test, Hood Range
+  Test. Robot configuration backups: `config/` (Biobuzz.xml now has `hoodGears`, Expansion Hub 2
+  servo port 5).
+- Robot today: one bare 6000 RPM shooter motor on `shooterBottom`; flower gate servo broken and
+  unplugged; transportLeft servo replaced (reversed); hood gearbox on a torque servo, prototype
+  hood with zip ties.
+- **The hood's polycarbonate extension snapped** (2026-11-27, third shot at close range), at the
+  flex point where it leaves the carrier unsupported at full extension. Being rebuilt, so the
+  hood numbers (range, presets) will need re-measuring. See "Shooter mechanics" below.
+- Gamepad buttons: Dustin uses PlayStation names (Cross [a], Circle [b], Square [x],
+  Triangle [y]); on-screen hints use them.
+
+## Shooter mechanics (decided 2026-11-27, being built)
+
+- The carrier pivots on the flywheel axle, so the hood's gap to the wheel is the same at every
+  angle. The gap it opens when it rotates is always on the same arc, so fill it with a **fixed
+  curved lip** on the end of the transport (from bottom center, tangent to the flat floor, up to
+  the carrier's edge at maximum angle), with the carrier riding just outside it. Nothing flexes.
+  The ball must step outward (lip -> carrier), never into an edge.
+- Ball: 71 mm, hard plastic (wiffle-like). The 7 mm squeeze (64 mm gap) is too much for a hard
+  ball and likely loaded the hood that snapped. Target ~1-3 mm (68-70 mm gap); get grip from
+  friction (rubber/soft tread on the wheel, rubber or foam on the hood) rather than squeeze.
+- For a 69 mm gap: flywheel axle up 24 mm (next bearing hole), carrier and lip radius +5 mm,
+  transport floor up 19 mm at the wheel (it can't go down: chassis). Check the floor's run-up
+  and the hood's clearance above.
+- After the rebuild: Hood Range Test again -> `HoodDm.MIN_POS / MAX_POS`, then angle
+  calibration, then the CLOSE / MEDIUM / FAR presets again (the old ones in
+  `/sdcard/FIRST/dustin/shot_presets.txt` are for the old hood and squeeze). Note the squeeze
+  for each session: it isn't recorded.
+- HIVE geometry for tag mounts (Total Chaos's reading of the manual, Section 9 / TU06; check
+  it): pivot 43.95 in up, tips 30 deg from level; tag cluster centers about 45.6 in (up CELL)
+  and 30.2 in (down CELL); four 3.25 in tags in a row at -6.5 / -2.75 / +2.75 / +6.5 in, on the
+  CELL's underside, faces tilted 30 deg along the HIVE.
+
 ## First bench session
 
 - [x] Deploy `dustin-dev` and run `BioBuzz TeleOp (Dustin)` with the robot on blocks (done
