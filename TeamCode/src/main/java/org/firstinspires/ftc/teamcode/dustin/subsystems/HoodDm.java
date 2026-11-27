@@ -56,10 +56,12 @@ public class HoodDm implements SubsystemDm {
 
     /**
      * Software end stops, servo position 0-1 (with REVERSED = true). From the Hood Range Test,
-     * 2026-11-27: the hood's natural ends were at 0.54 (bottom; marks 0.51-0.54) and 0.78-0.80
-     * (top), so these sit 1% inside the tightest marks. Re-measure after any gearbox work.
+     * 2026-11-27: the hood's bottom is at 0.54 and its top at 0.78-0.80. Below 0.51 the hood
+     * floor slips past the zip tie holding it to the carrier and jams (it has to be pushed back
+     * by hand), so the bottom stop keeps 2% clear of the bottom and 5% clear of the jam; the top
+     * is 1% inside. Re-measure after any change to the hood, its zip ties or the gearbox.
      */
-    public static double MIN_POS = 0.55;
+    public static double MIN_POS = 0.56;
     public static double MAX_POS = 0.77;
     /** Where the first press after PLAY sends the hood, as an angle (degrees). */
     public static double START_ANGLE_DEG = 45;
