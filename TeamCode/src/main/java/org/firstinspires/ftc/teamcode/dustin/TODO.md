@@ -138,6 +138,8 @@ Plan: two shooters, physically separate, each with its own motors and transport/
 - [x] **Found the hood's natural range** (2026-11-27, Hood Range Test): servo 0.21 (top) to
       0.46 (bottom) as wired, so `HoodDm.REVERSED = true` and end stops 0.55-0.77, 1% inside the
       marks. Marks agreed within 2-3% at each end.
+- [ ] **The hood is a prototype (zip ties).** When the competition hood is built, re-run the Hood
+      Range Test and reset `HoodDm.MIN_POS` / `MAX_POS`, then calibrate angles.
 - [ ] Gear slop: mark each end approaching from both directions (all marks so far came from the
       same side), to see how much the hood lags a direction change.
 - [ ] Calibrate angles: protractor at two servo positions -> `HoodDm.CAL_POS_A/B`, `CAL_ANGLE_A/B`.
