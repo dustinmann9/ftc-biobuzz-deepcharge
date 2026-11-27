@@ -46,17 +46,18 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *   left stick        drive (field-centric by default), right stick X  turn
  *   L1 (hold)         lock onto the CELL (camera first, odometry when it's out of view)
  *   left stick click  intake + transportLeft on / off (balls come in and wait)
- *   X (hold)          feed: transportRight into the flywheel (+ intake on). Each press is a shot
+ * PlayStation names, with the SDK's in brackets:
+ *   Square [x] (hold) feed: transportRight into the flywheel (+ intake on). Each press is a shot
  *   right stick click flywheel on / off
  *   D-pad Up / Down   hood angle + / - ANGLE_STEP_DEG (hold to repeat; the first press after
  *                     PLAY moves the hood to HoodDm.START_ANGLE_DEG)
  *   D-pad Right / Left flywheel speed + / - RPM_STEP (25)
- *   A                 spot to set: CLOSE -> MEDIUM -> FAR -> CLOSE ...
+ *   Cross [a]         spot to set: CLOSE -> MEDIUM -> FAR -> CLOSE ...
  *   L1 + R1 + L2 + R2 together   save this spot's preset (the gamepad rumbles)
- *   Y                 AUTO on / off: flywheel and hood from the preset nearest the robot's
+ *   Triangle [y]      AUTO on / off: flywheel and hood from the preset nearest the robot's
  *                     distance, applied when the nearest spot changes (D-pad tweaks stick
  *                     until then)
- *   B (hold)          lock in place
+ *   Circle [b] (hold) lock in place
  *   BACK              field-centric / robot-centric
  *
  * Start (INIT): robot at the red start, against the wall, centered on the HIVE and facing it, so
@@ -432,8 +433,8 @@ public class ShootingTestDm extends LinearOpMode {
         }
         dashboard.addLine("AIM  " + (aim.down() ? "LOCKED from " + aiming.aimSource() : "hold L1 to lock"));
         dashboard.addLine(String.format("SHOTS  fed %d", fed));
-        dashboard.addLine(String.format("SET SPOT  %s  (A = next; L1+R1+L2+R2 = save)   AUTO %s%s", selected,
-                auto ? "ON" : "off (Y)", auto ? (applied == null ? ", no preset near yet" : ", using " + applied) : ""));
+        dashboard.addLine(String.format("SET SPOT  %s  (Cross = next; L1+R1+L2+R2 = save)   AUTO %s%s", selected,
+                auto ? "ON" : "off (Triangle)", auto ? (applied == null ? ", no preset near yet" : ", using " + applied) : ""));
         for (Spot spot : Spot.values()) {
             dashboard.addLine((spot == selected ? "> " : "  ") + spot + ": " + presets.get(spot).text());
         }

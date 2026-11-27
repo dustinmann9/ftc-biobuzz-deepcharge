@@ -30,9 +30,10 @@ import java.util.List;
  * GAMEPAD 1:
  *   D-pad Up / Down     servo + / - STEP_PERCENT; hold to repeat every REPEAT_MS
  *   D-pad Right / Left  servo + / - FINE_STEP_PERCENT (no repeat), for the last bit to a stop
- *   X                   mark this position as the hood's MIN (the gamepad rumbles)
- *   Y                   mark this position as the hood's MAX
- *   B                   forget all marks
+ *   Square (x)          mark this position as the hood's MIN (the gamepad rumbles)
+ *   Triangle (y)        mark this position as the hood's MAX
+ *   Circle (b)          forget all marks
+ * (PlayStation names; the SDK calls them x / y / b.)
  *
  * Marks go to /sdcard/FIRST/analysis/dm_hood_range_*.csv (one row each) and the robot log; every
  * loop goes to dm_hood_range_test_*.csv. Then set HoodDm.MIN_POS / MAX_POS a little inside the
@@ -162,7 +163,7 @@ public class HoodRangeTestDm extends LinearOpMode {
                 : String.format("HOOD SERVO  not moved yet: the first D-pad press goes to %.1f%%", START_PERCENT));
         dashboard.addLine(String.format("D-pad Up/Down %.1f%% (hold: every %.0f ms), Right/Left %.1f%%",
                 STEP_PERCENT, REPEAT_MS, FINE_STEP_PERCENT));
-        dashboard.addLine("X = mark MIN, Y = mark MAX, B = forget marks");
+        dashboard.addLine("Square = mark MIN, Triangle = mark MAX, Circle = forget marks");
         dashboard.addLine("MIN " + summary(mins));
         dashboard.addLine("MAX " + summary(maxes));
         if (!mins.isEmpty() && !maxes.isEmpty()) {
