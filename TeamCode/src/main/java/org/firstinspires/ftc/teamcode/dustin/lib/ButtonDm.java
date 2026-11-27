@@ -16,6 +16,7 @@ public class ButtonDm {
     private final boolean isToggle;
     private boolean now, before;
     private boolean on;
+    private long nextRepeatNanos;
 
     private ButtonDm(BooleanSupplier source, boolean isToggle) {
         this.source = source;
@@ -44,6 +45,23 @@ public class ButtonDm {
     /** Was the button just let go? */
     public boolean released() {
         return !now && before;
+    }
+
+    /**
+     * Hold to repeat: true when the button is pushed, then again every intervalMs while it's
+     * held (like a key on a keyboard). Call once per loop, and only from one place per button.
+     */
+    public boolean repeated(double intervalMs) {
+        long now = System.nanoTime();
+        if (pressed()) {
+            nextRepeatNanos = now + (long) (intervalMs * 1e6);
+            return true;
+        }
+        if (this.now && now >= nextRepeatNanos) {
+            nextRepeatNanos = now + (long) (intervalMs * 1e6);
+            return true;
+        }
+        return false;
     }
 
     /** Toggle buttons only: is it currently switched on? */

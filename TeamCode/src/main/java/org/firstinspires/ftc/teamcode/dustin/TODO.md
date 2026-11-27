@@ -11,7 +11,8 @@ is kept separate from the rest of the code.
       so recording every loop costs nothing noticeable. No gamepad dropouts or Pinpoint I2C errors
       during either run, and no heading jumps. Battery 12.7 V at the start (a used battery),
       lowest 11.97 V with the empty shooter axle spinning up (0.4 s to 2550 RPM).
-- [ ] **Fix the Driver Station's clock.** It set the hub to 2026-05-18 instead of 2026-11-16, so
+- [x] **Fix the Driver Station's clock.** (2026-11-26: it was set to take the time from the
+      network, which it never has on the robot's Wi-Fi; set by hand.) It set the hub to 2026-05-18 instead of 2026-11-16, so
       every log and recording timestamp is wrong by about 6 months.
 - [ ] **The hub's file log stopped.** After the app was reinstalled, `/sdcard/robotControllerLog.txt`
       stopped being written a few seconds after startup, so the bench test is only in the live
@@ -131,6 +132,14 @@ Plan: two shooters, physically separate, each with its own motors and transport/
       distance -> hood angle table per shooter at a fixed RPM. A fixed RPM means no waiting for
       the flywheel between spots, and the same recovery after every shot.
 - [ ] **Fire only when ready**, per shooter: flywheel at speed and hood settled.
+
+## Hood
+
+- [ ] **Find the hood's natural range** with "Hood Range Test (Dustin)" (marks MIN / MAX several
+      times each, to check for drift), then set `HoodDm.MIN_POS` / `MAX_POS` a little inside them
+      and `START_ANGLE_DEG` inside the range. Until then the TeleOps keep 0.40-0.60.
+- [ ] Calibrate angles: protractor at two servo positions -> `HoodDm.CAL_POS_A/B`, `CAL_ANGLE_A/B`.
+- [ ] Remember the last commanded hood position between runs, so the first press doesn't jump.
 
 ## Shot table
 

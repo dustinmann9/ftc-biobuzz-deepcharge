@@ -30,9 +30,12 @@ import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
  * its gearing if it drives into a hard stop, so they start narrow: widen them a little at a time,
  * checking by eye that the hood moves freely the whole way.
  *
- * The servo isn't moved until enable() (the TeleOps call it at PLAY), so INIT never jerks the
- * hood. Missing servo: nothing moves; angles still work as numbers, so the shooting test can
- * still record a hand-set angle.
+ * Nothing is sent to the servo until the first nudge after enable() (PLAY): the first press moves
+ * the hood to START_ANGLE_DEG, and each press after that steps from there. The servo reports no
+ * position, so the code can't start "from where the hood is"; waiting for a press means INIT and
+ * PLAY never drive it anywhere on their own (for instance past a natural stop not yet found).
+ * Hold the button to repeat, every HOLD_REPEAT_MS. Missing servo: nothing moves; angles still
+ * work as numbers, so the shooting test can still record a hand-set angle.
  */
 @Configurable
 public class HoodDm implements SubsystemDm {
@@ -49,8 +52,10 @@ public class HoodDm implements SubsystemDm {
     /** Software end stops, servo position 0-1. Start narrow; widen after checking by eye. */
     public static double MIN_POS = 0.40;
     public static double MAX_POS = 0.60;
-    /** Where the hood goes at PLAY, as an angle (degrees). */
+    /** Where the first press after PLAY sends the hood, as an angle (degrees). */
     public static double START_ANGLE_DEG = 45;
+    /** Holding a hood button repeats the step this often, ms. */
+    public static double HOLD_REPEAT_MS = 250;
     /** Time to treat the hood as still moving after a change: fixed plus per degree, ms. */
     public static double SETTLE_MS = 150;
     public static double SETTLE_MS_PER_DEG = 15;
@@ -58,6 +63,7 @@ public class HoodDm implements SubsystemDm {
     private final Servo servo;   // null if missing
     private final String status;
     private boolean enabled;
+    private boolean started;     // the first press has happened: the servo is being driven
     private double position;     // what is (or will be) sent, 0-1
     private double sentPosition = Double.NaN;
     private long settleUntilNanos;
@@ -97,9 +103,22 @@ public class HoodDm implements SubsystemDm {
         setPosition(positionFor(angleDeg));
     }
 
-    /** Hood up (+) or down (-) by this many degrees. */
+    /**
+     * Hood up (+) or down (-) by this many degrees. The first nudge after enable() goes to
+     * START_ANGLE_DEG instead: until then the hood's real position is unknown.
+     */
     public void nudge(double deltaDeg) {
+        if (enabled && !started) {
+            started = true;
+            setAngle(START_ANGLE_DEG);
+            return;
+        }
         setAngle(angleDeg() + deltaDeg);
+    }
+
+    /** True once the first press has sent the hood somewhere; before that, nothing is driven. */
+    public boolean started() {
+        return started;
     }
 
     public void setPosition(double pos) {
@@ -136,7 +155,7 @@ public class HoodDm implements SubsystemDm {
 
     @Override
     public void update() {
-        if (servo == null || !enabled || position == sentPosition) {
+        if (servo == null || !enabled || !started || position == sentPosition) {
             return;
         }
         servo.setPosition(position);
@@ -146,16 +165,22 @@ public class HoodDm implements SubsystemDm {
     @Override
     public void report(DashboardDm dashboard) {
         dashboard.section("HOOD");
-        dashboard.addData("Hood", String.format("%.1f deg%s, servo %.3f%s%s  [%s]", angleDeg(),
-                CALIBRATED ? "" : " (UNCALIBRATED guess)", position, atLimit() ? " AT END STOP" : "",
-                settled() ? "" : " moving", status));
+        if (!started) {
+            dashboard.addData("Hood", String.format("not driven yet: the first press goes to %.1f deg (servo %.3f)  [%s]",
+                    START_ANGLE_DEG, clampPos(positionFor(START_ANGLE_DEG)), status));
+        } else {
+            dashboard.addData("Hood", String.format("%.1f deg%s, servo %.3f%s%s  [%s]", angleDeg(),
+                    CALIBRATED ? "" : " (UNCALIBRATED guess)", position, atLimit() ? " AT END STOP" : "",
+                    settled() ? "" : " moving", status));
+        }
         dashboard.addData("End stops", String.format("%.2f - %.2f (%.1f - %.1f deg)", MIN_POS, MAX_POS,
                 angleFor(MIN_POS), angleFor(MAX_POS)));
     }
 
     @Override
     public void record(MatchRecorderDm recorder) {
-        recorder.put("hood_pos", position);
+        recorder.put("hood_started", started);
+        recorder.put("hood_pos", started ? position : null);
         recorder.put("hood_angle", angleDeg());
         recorder.put("hood_calibrated", CALIBRATED);
         recorder.put("hood_settled", settled());

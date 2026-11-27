@@ -68,7 +68,8 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  *                     were off (they stay on until right bumper). No speed check -- wait for
  *                     "Ready to fire" before holding X for the best first shot.
  *   Y (hold)          flower gate down (FlowerGate.ROTATED_POSITION); let go = up
- *   D-pad Right/Left  hood up / down HOOD_STEP_DEG (subsystems/HoodDm; from PLAY on)
+ *   D-pad Right/Left  hood up / down HOOD_STEP_DEG, hold to repeat (subsystems/HoodDm). The
+ *                     first press after PLAY moves the hood to HoodDm.START_ANGLE_DEG.
  *
  * Brake/coast is START_IN_BRAKE_MODE in Panels (DirectMecanumDrive).
  *
@@ -347,9 +348,11 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         guard.run("transport", () -> transport.update());
         guard.run("shooter", () -> shooter.update());
         guard.run("flowerGate", () -> flowerGate.update());
-        if (hoodUp.pressed()) {
+        boolean hoodStepUp = hoodUp.repeated(HoodDm.HOLD_REPEAT_MS);
+        boolean hoodStepDown = !hoodStepUp && hoodDown.repeated(HoodDm.HOLD_REPEAT_MS);
+        if (hoodStepUp) {
             hood.nudge(DriverSettingsDm.HOOD_STEP_DEG);
-        } else if (hoodDown.pressed()) {
+        } else if (hoodStepDown) {
             hood.nudge(-DriverSettingsDm.HOOD_STEP_DEG);
         }
         guard.run("hood", () -> hood.update());

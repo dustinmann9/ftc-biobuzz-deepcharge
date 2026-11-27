@@ -39,7 +39,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *   left stick click  intake + transportLeft on / off (balls come in and wait)
  *   X (hold)          feed: transportRight into the flywheel (+ intake on). Each press is a shot
  *   right stick click flywheel on / off
- *   D-pad Up / Down   hood angle + / - ANGLE_STEP_DEG
+ *   D-pad Up / Down   hood angle + / - ANGLE_STEP_DEG (hold to repeat; the first press after
+ *                     PLAY moves the hood to HoodDm.START_ANGLE_DEG)
  *   D-pad Right / Left flywheel speed + / - RPM_STEP (25)
  *   L1 + R1 + L2 + R2 together   mark the last shot MADE (the gamepad rumbles)
  *   Y                 mark the last shot MISSED
@@ -219,8 +220,10 @@ public class ShootingTestDm extends LinearOpMode {
 
     /** D-pad: launch angle (what the hood is set to by hand) and flywheel speed. */
     private void adjustSettings() {
-        if (angleUp.pressed() || angleDown.pressed()) {
-            double step = angleUp.pressed() ? ANGLE_STEP_DEG : -ANGLE_STEP_DEG;
+        boolean up = angleUp.repeated(HoodDm.HOLD_REPEAT_MS);
+        boolean down = !up && angleDown.repeated(HoodDm.HOLD_REPEAT_MS);
+        if (up || down) {
+            double step = up ? ANGLE_STEP_DEG : -ANGLE_STEP_DEG;
             if (hood.present()) {
                 hood.nudge(step);
                 angleDeg = hood.angleDeg();
