@@ -147,11 +147,13 @@ Plan: two shooters, physically separate, each with its own motors and transport/
 
 ## Shot table
 
-- [ ] **Collect shots** with "Shooting Test (Dustin)" (red scoring CELL): set the hood by hand,
-      match the angle on the Driver Station, vary spot and flywheel speed, mark MADE (L1+R1+L2+R2)
-      and MISSED (Y). Data: `dm_shots_*.csv` (one row per feed and per mark).
-- [ ] Turn the shot rows into the table that replaces `vision/ShotWindowDm` (distance, angle,
-      RPM -> made or missed).
+- [ ] **Three shot presets** (CLOSE / MEDIUM / FAR) with "Shooting Test (Dustin)": at each spot,
+      tune RPM and hood until shots go in, save with L1+R1+L2+R2. Then prove AUTO (Y) switches
+      between them as the robot moves. Presets: `/sdcard/FIRST/dustin/shot_presets.txt`.
+- [ ] Copy the proven presets into the code (so a new robot or a wiped hub has them), and put
+      AUTO in the match TeleOp.
+- [ ] Replace the three steps with a curve through the presets (distance -> RPM and hood), and
+      `vision/ShotWindowDm` with "near a preset or on the curve".
 
 ## Found in the recordings (2026-11-22 review)
 
