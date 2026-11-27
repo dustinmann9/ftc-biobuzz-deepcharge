@@ -42,16 +42,25 @@ public class HoodDm implements SubsystemDm {
 
     public static boolean ENABLED = true;
     public static String NAME = "hoodGears";
-    public static boolean REVERSED = false;
+    /**
+     * true: a higher servo position raises the hood. Measured 2026-11-27 (Hood Range Test): with
+     * it false, the hood's top was at servo 0.21 and its bottom at 0.46, i.e. backwards.
+     */
+    public static boolean REVERSED = true;
 
-    // Two-point calibration (placeholders until measured).
+    // Two-point calibration. PLACEHOLDER angles (30 and 60 degrees) spread over the measured range
+    // until a protractor gives the real ones.
     public static boolean CALIBRATED = false;
-    public static double CAL_POS_A = 0.40, CAL_ANGLE_A = 40;
-    public static double CAL_POS_B = 0.60, CAL_ANGLE_B = 60;
+    public static double CAL_POS_A = 0.55, CAL_ANGLE_A = 30;
+    public static double CAL_POS_B = 0.77, CAL_ANGLE_B = 60;
 
-    /** Software end stops, servo position 0-1. Start narrow; widen after checking by eye. */
-    public static double MIN_POS = 0.40;
-    public static double MAX_POS = 0.60;
+    /**
+     * Software end stops, servo position 0-1 (with REVERSED = true). From the Hood Range Test,
+     * 2026-11-27: the hood's natural ends were at 0.54 (bottom; marks 0.51-0.54) and 0.78-0.80
+     * (top), so these sit 1% inside the tightest marks. Re-measure after any gearbox work.
+     */
+    public static double MIN_POS = 0.55;
+    public static double MAX_POS = 0.77;
     /** Where the first press after PLAY sends the hood, as an angle (degrees). */
     public static double START_ANGLE_DEG = 45;
     /** Holding a hood button repeats the step this often, ms. */

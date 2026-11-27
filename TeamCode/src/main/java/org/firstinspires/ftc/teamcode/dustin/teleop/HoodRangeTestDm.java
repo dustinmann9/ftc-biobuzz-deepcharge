@@ -42,7 +42,11 @@ import java.util.List;
 @TeleOp(name = "Hood Range Test (Dustin)", group = "Dustin")
 public class HoodRangeTestDm extends LinearOpMode {
 
-    public static double START_PERCENT = 50;
+    /**
+     * Middle of the range found 2026-11-27 (0.55-0.77 with HoodDm.REVERSED = true). This test
+     * follows HoodDm.REVERSED too, so its percentages match HoodDm's positions.
+     */
+    public static double START_PERCENT = 66;
     public static double STEP_PERCENT = 1;
     public static double FINE_STEP_PERCENT = 0.2;
     public static double REPEAT_MS = 250;
