@@ -127,6 +127,14 @@ public class HoodDm implements SubsystemDm {
         setAngle(angleDeg() + deltaDeg);
     }
 
+    /** Hood straight to this servo position (clamped to the end stops), e.g. from a shot preset. */
+    public void goToPosition(double pos) {
+        if (enabled) {
+            started = true;
+        }
+        setPosition(pos);
+    }
+
     /** True once the first press has sent the hood somewhere; before that, nothing is driven. */
     public boolean started() {
         return started;

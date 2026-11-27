@@ -154,6 +154,11 @@ public class AimingDm {
         return tracker.aimSource();
     }
 
+    /** Floor distance from the robot's center to the target (camera or odometry), in. NaN = none. */
+    public double distanceIn(DriveTrainDm drive) {
+        return tracker.hasTarget() ? tracker.distanceIn(drive.pose()) : Double.NaN;
+    }
+
     /** How far the front points from the target, degrees, + = target to the left. NaN = none. */
     public double aimErrorDeg(DriveTrainDm drive) {
         return tracker.hasTarget() ? tracker.aimErrorDeg(drive.pose()) : Double.NaN;

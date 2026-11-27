@@ -20,13 +20,22 @@ import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm.Cell;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TransportDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.AimingDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.ShotPresetsDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.ShotPresetsDm.Spot;
 import org.firstinspires.ftc.teamcode.dustin.vision.ShotWindowDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 
 /**
  * Shooting test: shoot at the RED SCORING CELL (tags 30-33) from different spots, launch angles
- * and flywheel speeds, and mark which shots went in, to build the shot table.
+ * and flywheel speeds, and save what works at three spots -- CLOSE, MEDIUM, FAR -- as shot
+ * presets (vision/ShotPresetsDm). AUTO then picks the preset for the robot's distance by itself,
+ * to prove the idea before a curve replaces the three steps.
+ *
+ * Setting a spot: drive there, pick the spot with A, adjust flywheel (D-pad Left/Right) and hood
+ * (D-pad Up/Down) until shots go in, then press all four shoulder buttons. That saves the camera's
+ * distance and bearing to the CELL (it refuses, with three buzzes, if the CELL isn't in view)
+ * with the RPM and hood position. Saved presets stay on the robot across restarts.
  *
  * The hood is servo-driven (subsystems/HoodDm): D-pad Up/Down moves it ANGLE_STEP_DEG at a time,
  * from PLAY on. The angle shown comes from HoodDm's calibration (a guess until it's measured);
@@ -42,9 +51,11 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *   D-pad Up / Down   hood angle + / - ANGLE_STEP_DEG (hold to repeat; the first press after
  *                     PLAY moves the hood to HoodDm.START_ANGLE_DEG)
  *   D-pad Right / Left flywheel speed + / - RPM_STEP (25)
- *   L1 + R1 + L2 + R2 together   mark the last shot MADE (the gamepad rumbles)
- *   Y                 mark the last shot MISSED
- *   A                 make the way the robot faces now the new "forward"
+ *   A                 spot to set: CLOSE -> MEDIUM -> FAR -> CLOSE ...
+ *   L1 + R1 + L2 + R2 together   save this spot's preset (the gamepad rumbles)
+ *   Y                 AUTO on / off: flywheel and hood from the preset nearest the robot's
+ *                     distance, applied when the nearest spot changes (D-pad tweaks stick
+ *                     until then)
  *   B (hold)          lock in place
  *   BACK              field-centric / robot-centric
  *
@@ -52,10 +63,10 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  * the camera learns where the CELL is (helps L1 when the tag is briefly out of view).
  *
  * Two files in /sdcard/FIRST/analysis/:
- *   dm_shots_*.csv          one row per FEED (X press), MADE and MISS mark: angle, flywheel
- *                           target and actual RPM, and everything the camera saw. MADE/MISS rows
- *                           also carry the values from the moment of the last FEED (feed_*), since
- *                           the mark comes a second or two after the ball left.
+ *   dm_shots_*.csv          one row per FEED (X press) and per preset save (SAVE_CLOSE...):
+ *                           angle, flywheel target and actual RPM, and everything the camera saw.
+ *                           Save rows also carry the values from the last FEED (feed_*).
+ * and the presets themselves in /sdcard/FIRST/dustin/shot_presets.txt.
  *   dm_shooting_test_*.csv  every loop: angle, flywheel, intake/transport, camera. No odometry.
  */
 @Configurable
@@ -87,7 +98,7 @@ public class ShootingTestDm extends LinearOpMode {
     private double angleDeg;
     private double driverForwardHeading;
     private boolean running;
-    private int fed, made, missed;
+    private int fed;
     private String lastMark = "none yet";
     /** Values at the last FEED (X press), for the MADE / MISS row that follows. */
     private Object[] atFeed;
@@ -101,10 +112,16 @@ public class ShootingTestDm extends LinearOpMode {
     private final ButtonDm angleDown     = buttons.add(() -> pad.dpad_down);
     private final ButtonDm rpmUp         = buttons.add(() -> pad.dpad_right);
     private final ButtonDm rpmDown       = buttons.add(() -> pad.dpad_left);
-    private final ButtonDm markMade      = buttons.add(() -> pad.left_bumper && pad.right_bumper
+    private final ButtonDm savePreset    = buttons.add(() -> pad.left_bumper && pad.right_bumper
             && pad.left_trigger > 0.5 && pad.right_trigger > 0.5);
-    private final ButtonDm markMiss      = buttons.add(() -> pad.y);
-    private final ButtonDm resetForward  = buttons.add(() -> pad.a);
+    private final ButtonDm autoToggle    = buttons.add(() -> pad.y);
+    private final ButtonDm nextSpot      = buttons.add(() -> pad.a);
+
+    private final ShotPresetsDm presets = new ShotPresetsDm();
+    private Spot selected = Spot.CLOSE;
+    private boolean auto;
+    private Spot applied;      // the preset AUTO last applied
+    private int saves;
     private final ButtonDm lockPosition  = buttons.add(() -> pad.b);
     private final ButtonDm toggleCentric = buttons.add(() -> pad.back);
 
@@ -135,7 +152,7 @@ public class ShootingTestDm extends LinearOpMode {
         battery = new BatteryDm(hardwareMap);
 
         recorder = new MatchRecorderDm("dm_shooting_test", battery);
-        recorder.watchSettings(ShootingTestDm.class, HoodDm.class, DriverSettingsDm.class, IntakeDm.class,
+        recorder.watchSettings(ShootingTestDm.class, ShotPresetsDm.class, HoodDm.class, DriverSettingsDm.class, IntakeDm.class,
                 TransportDm.class, ShooterDm.class, TagCameraDm.class, TargetTrackerDm.class,
                 ShotWindowDm.class, MatchRecorderDm.class);
         guard = new GuardDm(recorder);
@@ -158,7 +175,7 @@ public class ShootingTestDm extends LinearOpMode {
             }
             shots.close();
             recorder.close();
-            LogDm.info("Shooting Test ended: fed %d, made %d, missed %d", fed, made, missed);
+            LogDm.info("Shooting Test ended: fed %d, presets saved %d", fed, saves);
         }
     }
 
@@ -171,6 +188,7 @@ public class ShootingTestDm extends LinearOpMode {
             guard.run("drive", drive::update);
             guard.run("camera", () -> aiming.update(drive));
             dashboard.addLine("Shooting Test: target RED SCORING (tags 30-33). Robot at the red start, still. PLAY.");
+            dashboard.addLine("Shot presets: " + presets.loadResult());
             showTop();
             guard.run("shooter", () -> shooter.report(dashboard));
             guard.run("camera", () -> aiming.report(dashboard, drive));
@@ -191,6 +209,7 @@ public class ShootingTestDm extends LinearOpMode {
             readGamepad();
             adjustSettings();
             guard.run("camera", () -> aiming.update(drive));
+            guard.run("presets", this::autoApply);
             guard.run("drive", this::updateDriving);
             guard.run("drive", drive::update);
             updateMechanisms();
@@ -245,9 +264,6 @@ public class ShootingTestDm extends LinearOpMode {
     private void updateDriving() {
         if (toggleCentric.pressed()) {
             DriverSettingsDm.FIELD_CENTRIC = !DriverSettingsDm.FIELD_CENTRIC;
-        }
-        if (resetForward.pressed()) {
-            driverForwardHeading = drive.heading();
         }
         if (lockPosition.down()) {
             drive.lock(lockPosition.pressed());
@@ -305,31 +321,70 @@ public class ShootingTestDm extends LinearOpMode {
             shots.writeRow(row);
             recorder.event("FEED " + fed);
         }
-        if (markMade.pressed()) {
-            made++;
-            writeMark("MADE");
-            try {
-                gamepad1.rumble(300);
-            } catch (RuntimeException ignored) {
-                // a gamepad without rumble
-            }
-        } else if (markMiss.pressed()) {
-            missed++;
-            writeMark("MISS");
-            try {
-                gamepad1.rumbleBlips(2);
-            } catch (RuntimeException ignored) {
-                // a gamepad without rumble
-            }
+        if (nextSpot.pressed()) {
+            selected = Spot.values()[(selected.ordinal() + 1) % Spot.values().length];
+            recorder.event("spot to set: " + selected);
+        }
+        if (savePreset.pressed()) {
+            savePreset();
+        }
+        if (autoToggle.pressed()) {
+            auto = !auto;
+            applied = null;   // apply the nearest at once
+            recorder.event(auto ? "AUTO on" : "AUTO off");
         }
     }
 
-    private void writeMark(String result) {
-        Object[] row = shotRow(result);
+    /** The selected spot's preset from this moment: camera distance and bearing, RPM, hood. */
+    private void savePreset() {
+        AprilTagClusterDetection cluster = aiming.camera().cluster(TARGET);
+        TagCameraDm.FromRobot robot = cluster != null && cluster.ftcPose != null ? TagCameraDm.fromRobot(cluster) : null;
+        if (robot == null) {
+            lastMark = "NOT SAVED: the CELL isn't in view (the camera sets the distance)";
+            recorder.event(lastMark);
+            rumble(3);
+            return;
+        }
+        double hoodPos = hood.started() ? hood.position() : Double.NaN;
+        presets.save(selected, robot.rangeIn, robot.bearingDeg, ShooterDm.TARGET_RPM, hoodPos,
+                hood.started() ? hood.angleDeg() : Double.NaN);
+        saves++;
+        Object[] row = shotRow("SAVE_" + selected);
         shots.writeRow(row);
-        lastMark = String.format("%s at %.1f deg, %.0f RPM, %s", result, angleDeg, ShooterDm.TARGET_RPM,
-                row[14] == null || "".equals(row[14]) ? "CELL not in view" : row[14] + " in");
-        recorder.event(result + " " + lastMark);
+        lastMark = "saved " + selected + ": " + presets.get(selected).text();
+        recorder.event(lastMark);
+        rumble(1);
+    }
+
+    /** AUTO: flywheel and hood from the preset nearest the robot's distance, when that changes. */
+    private void autoApply() {
+        if (!auto) {
+            return;
+        }
+        Spot spot = presets.choose(aiming.distanceIn(drive));
+        if (spot == null || spot == applied) {
+            return;
+        }
+        applied = spot;
+        ShotPresetsDm.Preset p = presets.get(spot);
+        ShooterDm.TARGET_RPM = p.rpm;
+        if (!Double.isNaN(p.hoodPos)) {
+            hood.goToPosition(p.hoodPos);
+            angleDeg = hood.angleDeg();
+        }
+        recorder.event(String.format("AUTO -> %s: %.0f RPM, hood %.3f", spot, p.rpm, p.hoodPos));
+    }
+
+    private void rumble(int blips) {
+        try {
+            if (blips == 1) {
+                gamepad1.rumble(300);
+            } else {
+                gamepad1.rumbleBlips(blips);
+            }
+        } catch (RuntimeException ignored) {
+            // a gamepad without rumble
+        }
     }
 
     /** One shot-file row: this moment, plus the last FEED's values for a MADE / MISS. */
@@ -338,7 +393,7 @@ public class ShootingTestDm extends LinearOpMode {
         AprilTagClusterDetection cluster = camera.cluster(TARGET);
         boolean seen = cluster != null && cluster.ftcPose != null;
         TagCameraDm.FromRobot robot = seen ? TagCameraDm.fromRobot(cluster) : null;
-        boolean isMark = !result.equals("FEED");
+        boolean isMark = !result.equals("FEED");   // a SAVE row also carries the last FEED's values
         Object[] f = isMark && atFeed != null ? atFeed : null;
         return new Object[] {
                 Math.round(sinceStart.milliseconds()), result, round(angleDeg), ShooterDm.TARGET_RPM,
@@ -376,8 +431,13 @@ public class ShootingTestDm extends LinearOpMode {
                     robot.rangeIn, robot.bearingDeg, robot.heightIn, cluster.percentClusterFound));
         }
         dashboard.addLine("AIM  " + (aim.down() ? "LOCKED from " + aiming.aimSource() : "hold L1 to lock"));
-        dashboard.addLine(String.format("SHOTS  fed %d, MADE %d, MISSED %d   last: %s", fed, made, missed, lastMark));
-        dashboard.addLine("MARK: L1+R1+L2+R2 = MADE, Y = MISSED");
+        dashboard.addLine(String.format("SHOTS  fed %d", fed));
+        dashboard.addLine(String.format("SET SPOT  %s  (A = next; L1+R1+L2+R2 = save)   AUTO %s%s", selected,
+                auto ? "ON" : "off (Y)", auto ? (applied == null ? ", no preset near yet" : ", using " + applied) : ""));
+        for (Spot spot : Spot.values()) {
+            dashboard.addLine((spot == selected ? "> " : "  ") + spot + ": " + presets.get(spot).text());
+        }
+        dashboard.addLine("LAST  " + lastMark);
     }
 
     private void recordLoop() {
@@ -388,8 +448,10 @@ public class ShootingTestDm extends LinearOpMode {
         recorder.put("aim_held", running && aim.down());
         recorder.put("feeding", running && feed.down());
         recorder.put("fed", fed);
-        recorder.put("made", made);
-        recorder.put("missed", missed);
+        recorder.put("spot_selected", selected.toString());
+        recorder.put("auto", auto);
+        recorder.put("auto_spot", applied == null ? "" : applied.toString());
+        recorder.put("presets_saved", saves);
         guard.run("shooter", () -> shooter.record(recorder));
         guard.run("intake", () -> intake.record(recorder));
         guard.run("transport", () -> transport.record(recorder));
