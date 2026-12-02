@@ -14,7 +14,7 @@ import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
  * configured as a Servo named "hoodGears" (Expansion Hub 2, servo port 5).
  *
  * The TeleOps move it 1 degree per press (0.1 was too small to see). With the placeholder
- * calibration that's a servo step of 0.01.
+ * calibration that's a servo step of 0.0035, so end to end is 30 presses.
  *
  * A position servo reports nothing back: the code knows only where it last told the hood to go,
  * not where it is. The servo's own positions are absolute (0.5 is always the same shaft angle),
@@ -48,21 +48,20 @@ public class HoodDm implements SubsystemDm {
      */
     public static boolean REVERSED = true;
 
-    // Two-point calibration. PLACEHOLDER angles (30 and 60 degrees) spread over the measured range
-    // until a protractor gives the real ones.
+    // Two-point calibration. PLACEHOLDER angles (30 and 60 degrees, the release angles the new
+    // hood was designed for) put on the end stops until a protractor gives the real ones.
     public static boolean CALIBRATED = false;
-    public static double CAL_POS_A = 0.55, CAL_ANGLE_A = 30;
-    public static double CAL_POS_B = 0.77, CAL_ANGLE_B = 60;
+    public static double CAL_POS_A = 0.67, CAL_ANGLE_A = 30;
+    public static double CAL_POS_B = 0.775, CAL_ANGLE_B = 60;
 
     /**
-     * Software end stops, servo position 0-1 (with REVERSED = true). From the Hood Range Test,
-     * 2026-11-27: the hood's bottom is at 0.54 and its top at 0.78-0.80. Below 0.51 the hood
-     * floor slips past the zip tie holding it to the carrier and jams (it has to be pushed back
-     * by hand), so the bottom stop keeps 2% clear of the bottom and 5% clear of the jam; the top
-     * is 1% inside. Re-measure after any change to the hood, its zip ties or the gearbox.
+     * Software end stops, servo position 0-1 (with REVERSED = true). From the Hood Range Test on
+     * the rebuilt hood (carrier with a floor interleaved with the transport), 2026-12-01: bottom
+     * marked at 0.652 / 0.652 / 0.662, top at 0.782 / 0.792. Each stop is about 1% inside the
+     * nearer mark. Re-measure after any change to the hood or the gearbox.
      */
-    public static double MIN_POS = 0.56;
-    public static double MAX_POS = 0.77;
+    public static double MIN_POS = 0.67;
+    public static double MAX_POS = 0.775;
     /** Where the first press after PLAY sends the hood, as an angle (degrees). */
     public static double START_ANGLE_DEG = 45;
     /** Holding a hood button repeats the step this often, ms. */

@@ -3,18 +3,18 @@
 Work for `BioBuzz TeleOp (Dustin)` and what comes after it. See `readme.md` for how this folder
 is kept separate from the rest of the code.
 
-## Where things stand (2026-11-27)
+## Where things stand (2026-12-01)
 
 - Branch `dustin-dev` (local only, never pushed; 42 commits on Raj's master `be9fe4f`). The robot
-  runs `f37453b`. OpModes, group "Dustin": BioBuzz TeleOp, Camera Test, Shooting Test, Hood Range
+  runs the commit "hood end stops for the rebuilt hood" (2026-12-01). OpModes, group "Dustin": BioBuzz TeleOp, Camera Test, Shooting Test, Hood Range
   Test. Robot configuration backups: `config/` (Biobuzz.xml now has `hoodGears`, Expansion Hub 2
   servo port 5).
 - Robot today: one bare 6000 RPM shooter motor on `shooterBottom`; flower gate servo broken and
-  unplugged; transportLeft servo replaced (reversed); hood gearbox on a torque servo, prototype
-  hood with zip ties.
-- **The hood's polycarbonate extension snapped** (2026-11-27, third shot at close range), at the
-  flex point where it leaves the carrier unsupported at full extension. Being rebuilt, so the
-  hood numbers (range, presets) will need re-measuring. See "Shooter mechanics" below.
+  unplugged; transportLeft servo replaced (reversed); hood gearbox on a torque servo.
+- **Hood rebuilt** (by 2026-12-01) after the polycarbonate extension snapped on 2026-11-27: a
+  printed carrier whose floor interleaves with the transport's. New range measured and set
+  (see "Hood"); angle calibration and the shot presets still to do. No presets file is on the
+  robot, so the Shooting Test starts with none saved.
 - Gamepad buttons: Dustin uses PlayStation names (Cross [a], Circle [b], Square [x],
   Triangle [y]); on-screen hints use them.
 
@@ -31,10 +31,9 @@ is kept separate from the rest of the code.
 - For a 69 mm gap: flywheel axle up 24 mm (next bearing hole), carrier and lip radius +5 mm,
   transport floor up 19 mm at the wheel (it can't go down: chassis). Check the floor's run-up
   and the hood's clearance above.
-- After the rebuild: Hood Range Test again -> `HoodDm.MIN_POS / MAX_POS`, then angle
-  calibration, then the CLOSE / MEDIUM / FAR presets again (the old ones in
-  `/sdcard/FIRST/dustin/shot_presets.txt` are for the old hood and squeeze). Note the squeeze
-  for each session: it isn't recorded.
+- After the rebuild: ~~Hood Range Test again -> `HoodDm.MIN_POS / MAX_POS`~~ (done 2026-12-01),
+  then angle calibration, then the CLOSE / MEDIUM / FAR presets. Note the squeeze for each
+  session: it isn't recorded.
 - HIVE geometry for tag mounts (Total Chaos's reading of the manual, Section 9 / TU06; check
   it): pivot 43.95 in up, tips 30 deg from level; tag cluster centers about 45.6 in (up CELL)
   and 30.2 in (down CELL); four 3.25 in tags in a row at -6.5 / -2.75 / +2.75 / +6.5 in, on the
@@ -172,11 +171,14 @@ Plan: two shooters, physically separate, each with its own motors and transport/
 
 ## Hood
 
-- [x] **Found the hood's natural range** (2026-11-27, Hood Range Test): servo 0.21 (top) to
-      0.46 (bottom) as wired, so `HoodDm.REVERSED = true` and end stops 0.55-0.77, 1% inside the
-      marks. Marks agreed within 2-3% at each end.
-- [ ] **The hood is a prototype (zip ties).** When the competition hood is built, re-run the Hood
-      Range Test and reset `HoodDm.MIN_POS` / `MAX_POS`, then calibrate angles.
+- [x] **Found the hood's natural range** (2026-11-27, Hood Range Test, prototype hood): servo
+      0.21 (top) to 0.46 (bottom) as wired, so `HoodDm.REVERSED = true`.
+- [x] **Rebuilt hood's range** (2026-12-01, Hood Range Test): bottom marked at 0.652 / 0.652 /
+      0.662, top at 0.782 / 0.792 (each end within 1%). End stops 0.67-0.775, about 1% inside.
+      Range is 0.105 of servo travel (the prototype had 0.22). Placeholder calibration moved onto
+      the stops (0.67 = 30 deg, 0.775 = 60 deg), so 1 deg per press is a 0.0035 step and 45 deg
+      starts mid-range. Earlier runs that day drove the servo down to 0.52 (below the bottom
+      mark) without marking: check nothing strained there.
 - [ ] Gear slop: mark each end approaching from both directions (all marks so far came from the
       same side), to see how much the hood lags a direction change.
 - [ ] Calibrate angles: protractor at two servo positions -> `HoodDm.CAL_POS_A/B`, `CAL_ANGLE_A/B`.
