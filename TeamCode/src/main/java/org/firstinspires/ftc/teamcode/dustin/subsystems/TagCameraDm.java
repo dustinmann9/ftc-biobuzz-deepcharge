@@ -48,6 +48,11 @@ import java.util.concurrent.TimeUnit;
  *     INIT waits up to 2 s for that close before opening the camera again.
  *   - Camera says STREAMING but sends no frames (a USB glitch, e.g. after a hit): detections
  *     older than FRAME_TIMEOUT_MS are dropped, and working() turns false.
+ *   - Camera says STREAMING but never sends a frame at all (2026-12-01, three runs in a row: the
+ *     USB stream failed to start, "setInterfaceAltSetting failed: UVC_ERROR_IO", and the SDK
+ *     still reported STREAMING). After FIRST_FRAME_TIMEOUT_MS without a first frame, problem()
+ *     says so (it's recorded as an event), and the stream is stopped and started again, on a
+ *     background thread, up to MAX_RESTARTS times. STOP + INIT fixed it once that night.
  *   - Exceptions: building the portal, setting exposure, reading detections and processing
  *     a frame are all caught. The OpMode keeps driving; problem() says what happened.
  *   - Native crash in the AprilTag code (Total Chaos saw one: likely a thread race in the C
@@ -80,6 +85,10 @@ public class TagCameraDm implements SubsystemDm {
     public static int TAG_THREADS = 3;
     /** No new frame for this long: the last detections are dropped as stale. */
     public static double FRAME_TIMEOUT_MS = 500;
+    /** Streaming this long without a first frame means the stream never started (normal: ~0.2 s). */
+    public static double FIRST_FRAME_TIMEOUT_MS = 2000;
+    /** Stream restarts to try when it never sends a first frame, per INIT. */
+    public static int MAX_RESTARTS = 2;
 
     // Where the lens is on the robot, with the shooter side as the front. Robot is 18 x 18 in.
     // Measured 2026-11-16 (temporary mount): camera 3.5-5.5 in from the left edge, its front face
@@ -147,13 +156,16 @@ public class TagCameraDm implements SubsystemDm {
     private VisionPortal portal;                    // null if missing or failed
     private AprilTagProcessor clusters, singles;    // null if missing / not used
     private String problem = "";                    // "" while all is well
-    private boolean closed;
+    private volatile boolean closed;
 
     /** This loop's detections, read once in update() so everything sees the same frame. */
     private List<AprilTagDetection> detections = new ArrayList<>();
     private final List<AprilTagDetection> lastClusters = new ArrayList<>();
     private final List<AprilTagDetection> lastSingles = new ArrayList<>();
     private long lastFrameNanos;
+    private volatile long streamingSinceNanos;   // 0 while not streaming
+    private int restarts;
+    private volatile boolean restarting;
     private int errors;
     private String recordedProblem = "";
 
@@ -435,6 +447,7 @@ public class TagCameraDm implements SubsystemDm {
 
     private void readDetections() {
         if (!isStreaming()) {
+            streamingSinceNanos = 0;
             lastFrameNanos = 0;
             lastClusters.clear();
             lastSingles.clear();
@@ -455,6 +468,19 @@ public class TagCameraDm implements SubsystemDm {
                 lastSingles.addAll(freshSingles);
             }
         }
+        if (streamingSinceNanos == 0) {
+            streamingSinceNanos = System.nanoTime();
+        }
+        if (lastFrameNanos == 0 && !restarting
+                && (System.nanoTime() - streamingSinceNanos) / 1e6 > FIRST_FRAME_TIMEOUT_MS) {
+            if (restarts < MAX_RESTARTS) {
+                restarts++;
+                problem = "no frames since the stream started (USB): restart " + restarts + " of " + MAX_RESTARTS;
+                restartStream();
+            } else {
+                problem = "no frames since the stream started (USB start failed). STOP, then INIT again";
+            }
+        }
         List<AprilTagDetection> latest = new ArrayList<>();
         if (frameAgeMs() < FRAME_TIMEOUT_MS) {
             latest.addAll(lastClusters);
@@ -466,6 +492,32 @@ public class TagCameraDm implements SubsystemDm {
             problem = "no frames for " + Math.round(frameAgeMs()) + " ms";
         }
         detections = latest;
+    }
+
+    /** Stops and restarts the stream on its own thread (both can block on a sick camera). */
+    private void restartStream() {
+        restarting = true;
+        VisionPortal stream = portal;
+        Thread thread = new Thread(() -> {
+            try {
+                stream.stopStreaming();
+                long deadline = System.nanoTime() + 2_000_000_000L;
+                while (stream.getCameraState() != VisionPortal.CameraState.CAMERA_DEVICE_READY
+                        && System.nanoTime() < deadline && !closed) {
+                    Thread.sleep(20);
+                }
+                if (!closed) {
+                    stream.resumeStreaming();
+                }
+            } catch (Throwable ignored) {
+                // Anything uncaught on a thread restarts the app; the next check tries again.
+            } finally {
+                streamingSinceNanos = 0;
+                restarting = false;
+            }
+        }, "camera-restart");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     private void applyControls() {
@@ -553,6 +605,7 @@ public class TagCameraDm implements SubsystemDm {
         recorder.put("camera_working", working());
         recorder.put("camera_frame_age_ms", lastFrameNanos == 0 ? null : frameAgeMs());
         recorder.put("camera_errors", errors);
+        recorder.put("camera_restarts", restarts);
         recorder.put("camera_frame_errors", frameErrors());
         recorder.put("tags_seen", idsSeen());
         if (!problem.equals(recordedProblem)) {

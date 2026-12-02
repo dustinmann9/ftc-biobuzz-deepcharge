@@ -169,6 +169,23 @@ Plan: two shooters, physically separate, each with its own motors and transport/
       the flywheel between spots, and the same recovery after every shot.
 - [ ] **Fire only when ready**, per shooter: flywheel at speed and hood settled.
 
+## Shot data (2026-12-01)
+
+- [x] **Shots come from the flywheel's speed dip** (`ShotDetectorDm`), not Square presses: one
+      held press fired up to 5 balls, and some presses fired none. Replayed on all five runs of
+      2026-12-01: every dip fell while Square was held. A preset saves the last ball's shot:
+      camera distance/bearing then, speed at contact (`hit_rpm`, measured), hood then.
+- [x] **Only sensor-backed shots count** ("eligible"): camera sending frames, CELL in view,
+      hood driven by its servo. Saves refuse otherwise. Fallbacks are for matches, not the chart.
+- [x] **Camera that never streams** (20:42-21:06 runs): the USB stream failed to start
+      (`setInterfaceAltSetting failed: UVC_ERROR_IO`) and the SDK still said STREAMING, with no
+      warning. Now flagged after 2 s with no first frame, with up to 2 stream restarts.
+      Untested on a real failure. If it keeps happening: reseat/replace the camera's USB cable,
+      check the hub's USB port, and note what was done to the robot just before.
+- [ ] First-night numbers (not for comp): CLOSE 34.6 in ~2100 RPM at contact, hood 0.775 (top
+      stop); MEDIUM 37.6-37.9 in ~2190, hood 0.765; FAR 49.9 in ~2270 (2206-2312), hood 0.758.
+- [ ] Recovery boost: shots drop the wheel 200-400 RPM and power never passes ~55% recovering.
+
 ## Hood
 
 - [x] **Found the hood's natural range** (2026-11-27, Hood Range Test, prototype hood): servo

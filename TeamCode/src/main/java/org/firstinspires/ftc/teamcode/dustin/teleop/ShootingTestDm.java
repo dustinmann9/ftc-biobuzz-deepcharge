@@ -15,6 +15,7 @@ import org.firstinspires.ftc.teamcode.dustin.lib.LogDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.HoodDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.IntakeDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.ShotDetectorDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.ShooterDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm.Cell;
@@ -26,16 +27,26 @@ import org.firstinspires.ftc.teamcode.dustin.vision.ShotWindowDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Shooting test: shoot at the RED SCORING CELL (tags 30-33) from different spots, launch angles
  * and flywheel speeds, and save what works at three spots -- CLOSE, MEDIUM, FAR -- as shot
  * presets (vision/ShotPresetsDm). AUTO then picks the preset for the robot's distance by itself,
  * to prove the idea before a curve replaces the three steps.
  *
- * Setting a spot: drive there, pick the spot with A, adjust flywheel (D-pad Left/Right) and hood
- * (D-pad Up/Down) until shots go in, then press all four shoulder buttons. That saves the camera's
- * distance and bearing to the CELL (it refuses, with three buzzes, if the CELL isn't in view)
- * with the RPM and hood position. Saved presets stay on the robot across restarts.
+ * Setting a spot: drive there, pick the spot with Cross, adjust flywheel (D-pad Left/Right) and
+ * hood (D-pad Up/Down) until shots go in, then press all four shoulder buttons. That saves the
+ * LAST BALL's shot: the camera's distance and bearing to the CELL at that moment, the flywheel
+ * speed measured as the ball touched the wheel (not the target), and the hood position. Saved
+ * presets stay on the robot across restarts.
+ *
+ * Shots are counted from the flywheel's speed dip (subsystems/ShotDetectorDm), not from Square:
+ * a press can push nothing, or several balls while held. A shot only counts for a preset (is
+ * "eligible") when every sensor was up at that moment: camera sending frames, the CELL in view,
+ * the hood driven by its servo. Saving refuses, with three buzzes, if the last shot wasn't
+ * eligible or there hasn't been one.
  *
  * The hood is servo-driven (subsystems/HoodDm): D-pad Up/Down moves it ANGLE_STEP_DEG at a time,
  * from PLAY on. The angle shown comes from HoodDm's calibration (a guess until it's measured);
@@ -47,13 +58,15 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *   L1 (hold)         lock onto the CELL (camera first, odometry when it's out of view)
  *   left stick click  intake + transportLeft on / off (balls come in and wait)
  * PlayStation names, with the SDK's in brackets:
- *   Square [x] (hold) feed: transportRight into the flywheel (+ intake on). Each press is a shot
+ *   Square [x] (hold) feed: transportRight into the flywheel (+ intake on). Balls are counted
+ *                     from the flywheel's dips, not from presses
  *   right stick click flywheel on / off
  *   D-pad Up / Down   hood angle + / - ANGLE_STEP_DEG (hold to repeat; the first press after
  *                     PLAY moves the hood to HoodDm.START_ANGLE_DEG)
  *   D-pad Right / Left flywheel speed + / - RPM_STEP (25)
  *   Cross [a]         spot to set: CLOSE -> MEDIUM -> FAR -> CLOSE ...
- *   L1 + R1 + L2 + R2 together   save this spot's preset (the gamepad rumbles)
+ *   L1 + R1 + L2 + R2 together   save the last ball's shot as this spot's preset (rumbles once;
+ *                     three buzzes = refused, see the LAST line)
  *   Triangle [y]      AUTO on / off: flywheel and hood from the preset nearest the robot's
  *                     distance, applied when the nearest spot changes (D-pad tweaks stick
  *                     until then)
@@ -66,9 +79,10 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  * the camera learns where the CELL is (helps L1 when the tag is briefly out of view).
  *
  * Two files in /sdcard/FIRST/analysis/:
- *   dm_shots_*.csv          one row per FEED (X press) and per preset save (SAVE_CLOSE...):
- *                           angle, flywheel target and actual RPM, and everything the camera saw.
- *                           Save rows also carry the values from the last FEED (feed_*).
+ *   dm_shots_*.csv          one row per ball (SHOT, written when its dip ends: speed at contact,
+ *                           dip, recovery time, eligible or why not), per Square press (FEED) and
+ *                           per preset save (SAVE_CLOSE...): angle, flywheel, everything the camera
+ *                           saw. Save rows also carry the saved shot's values (shot_*).
  * and the presets themselves in /sdcard/FIRST/dustin/shot_presets.txt.
  *   dm_shooting_test_*.csv  every loop: angle, flywheel, intake/transport, camera. No odometry.
  */
@@ -103,8 +117,13 @@ public class ShootingTestDm extends LinearOpMode {
     private boolean running;
     private int fed;
     private String lastMark = "none yet";
-    /** Values at the last FEED (X press), for the MADE / MISS row that follows. */
-    private Object[] atFeed;
+
+    private final ShotDetectorDm detector = new ShotDetectorDm();
+    /** The last ball through the flywheel, its shot-file row, and why it can't be saved ("" = it can). */
+    private ShotDetectorDm.Shot lastShot;
+    private Object[] lastShotRow;
+    private boolean lastShotWritten;
+    private String lastShotProblem = "";
 
     private final ButtonDm.Group buttons = new ButtonDm.Group();
     private final ButtonDm aim           = buttons.add(() -> pad.left_bumper);
@@ -135,12 +154,12 @@ public class ShootingTestDm extends LinearOpMode {
             "t_ms", "result", "angle_deg", "target_rpm", "rpm_avg", "shooter_power", "battery_v",
             "cluster_seen", "cluster_pct", "cluster_age_ms", "cam_range", "cam_bearing",
             "cam_elevation", "cam_yaw", "robot_range", "robot_bearing", "target_height",
-            "aim_source", "aim_error_deg", "secs_since_feed",
-            "feed_angle_deg", "feed_target_rpm", "feed_rpm_avg", "feed_cam_range", "feed_cam_bearing",
-            "feed_robot_range", "feed_robot_bearing", "feed_target_height", "feed_aim_error_deg",
-            "hood_pos", "hood_calibrated", "feed_hood_pos"};
+            "aim_source", "aim_error_deg", "secs_since_shot",
+            "shot_angle_deg", "shot_target_rpm", "shot_rpm_avg", "shot_cam_range", "shot_cam_bearing",
+            "shot_robot_range", "shot_robot_bearing", "shot_target_height", "shot_aim_error_deg",
+            "hood_pos", "hood_calibrated", "shot_hood_pos",
+            "shot_number", "hit_rpm", "dip_rpm", "recovery_ms", "eligible", "not_eligible_why"};
 
-    private long feedNanos;
     private final com.qualcomm.robotcore.util.ElapsedTime sinceStart = new com.qualcomm.robotcore.util.ElapsedTime();
     private BatteryDm battery;
 
@@ -159,7 +178,7 @@ public class ShootingTestDm extends LinearOpMode {
         recorder = new MatchRecorderDm("dm_shooting_test", battery);
         recorder.watchSettings(ShootingTestDm.class, ShotPresetsDm.class, HoodDm.class, DriverSettingsDm.class, IntakeDm.class,
                 TransportDm.class, ShooterDm.class, TagCameraDm.class, TargetTrackerDm.class,
-                ShotWindowDm.class, MatchRecorderDm.class);
+                ShotWindowDm.class, ShotDetectorDm.class, MatchRecorderDm.class);
         guard = new GuardDm(recorder);
         shots = new CsvLoggerDm("dm_shots", SHOT_COLUMNS);
         LogDm.info("Shooting Test INIT, shots to %s", shots.file());
@@ -178,6 +197,7 @@ public class ShootingTestDm extends LinearOpMode {
             } catch (RuntimeException ignored) {
                 // the camera closes itself at STOP anyway
             }
+            flushShot();
             shots.close();
             recorder.close();
             LogDm.info("Shooting Test ended: fed %d, presets saved %d", fed, saves);
@@ -218,6 +238,7 @@ public class ShootingTestDm extends LinearOpMode {
             guard.run("drive", this::updateDriving);
             guard.run("drive", drive::update);
             updateMechanisms();
+            guard.run("shots", this::detectShots);
             marks();
             showTop();
             guard.run("shooter", () -> shooter.report(dashboard));
@@ -318,17 +339,66 @@ public class ShootingTestDm extends LinearOpMode {
         guard.run("hood", hood::update);
     }
 
-    /** FEED, MADE and MISS rows in the shot file. */
+    /**
+     * Each ball through the flywheel, from its speed dip. Its SHOT row is taken as the dip is
+     * detected (camera, hood, speed at contact) and written when the dip ends (depth, recovery).
+     */
+    private void detectShots() {
+        long now = Math.round(sinceStart.milliseconds());
+        ShotDetectorDm.Shot shot = detector.update(now, shooter.isSpinning() && !shooter.hasEncoderFault(),
+                ShooterDm.TARGET_RPM, shooter.getRPM(), shooter.getAvgRPM());
+        if (shot != null) {
+            flushShot();
+            lastShot = shot;
+            lastShotProblem = notEligibleWhy();
+            lastShotRow = shotRow("SHOT", shot, lastShotProblem);
+            lastShotWritten = false;
+            recorder.event(String.format("SHOT %d: %.0f RPM at contact%s", shot.number, shot.hitRpm,
+                    lastShotProblem.isEmpty() ? "" : ", doesn't count: " + lastShotProblem));
+        }
+        ShotDetectorDm.Shot done = detector.finished();
+        if (done != null && done == lastShot && lastShotRow != null) {
+            lastShotRow[34] = round(done.dipRpm());
+            lastShotRow[35] = done.recoveryMs();
+            flushShot();
+        }
+    }
+
+    private void flushShot() {
+        if (lastShotRow != null && !lastShotWritten) {
+            shots.writeRow(lastShotRow);
+            lastShotWritten = true;
+        }
+    }
+
+    /** Why a shot right now can't go in a shot chart: "" when every sensor is up. */
+    private String notEligibleWhy() {
+        List<String> why = new ArrayList<>();
+        TagCameraDm camera = aiming.camera();
+        AprilTagClusterDetection cluster = camera.cluster(TARGET);
+        if (!camera.working()) {
+            why.add("camera down");
+        } else if (cluster == null || cluster.ftcPose == null) {
+            why.add("CELL not in view");
+        }
+        if (!hood.present()) {
+            why.add("no hood servo");
+        } else if (!hood.started()) {
+            why.add("hood not driven yet");
+        } else if (hood.atReset()) {
+            why.add("hood at reset");
+        }
+        return String.join(", ", why);
+    }
+
+    /** FEED and SAVE rows in the shot file (SHOT rows come from detectShots()). */
     private void marks() {
         if (intakeOn.pressed()) {
             recorder.event(intakeOn.isOn() ? "intake on" : "intake off");
         }
         if (feed.pressed()) {
             fed++;
-            feedNanos = System.nanoTime();
-            Object[] row = shotRow("FEED");
-            atFeed = row;
-            shots.writeRow(row);
+            shots.writeRow(shotRow("FEED", null, ""));
             recorder.event("FEED " + fed);
         }
         if (nextSpot.pressed()) {
@@ -345,23 +415,24 @@ public class ShootingTestDm extends LinearOpMode {
         }
     }
 
-    /** The selected spot's preset from this moment: camera distance and bearing, RPM, hood. */
+    /**
+     * The last ball's shot as the selected spot's preset: the camera's distance and bearing then,
+     * the flywheel speed measured at contact, the hood position then.
+     */
     private void savePreset() {
-        AprilTagClusterDetection cluster = aiming.camera().cluster(TARGET);
-        TagCameraDm.FromRobot robot = cluster != null && cluster.ftcPose != null ? TagCameraDm.fromRobot(cluster) : null;
-        if (robot == null) {
-            lastMark = "NOT SAVED: the CELL isn't in view (the camera sets the distance)";
-            recorder.event(lastMark);
-            rumble(3);
+        if (lastShot == null) {
+            refuse("no ball through the flywheel yet");
             return;
         }
-        double hoodPos = hood.started() ? hood.position() : Double.NaN;
-        presets.save(selected, robot.rangeIn, robot.bearingDeg, ShooterDm.TARGET_RPM, hoodPos,
-                hood.started() ? hood.angleDeg() : Double.NaN);
+        if (!lastShotProblem.isEmpty()) {
+            refuse("shot " + lastShot.number + " doesn't count (" + lastShotProblem + ")");
+            return;
+        }
+        Object[] s = lastShotRow;
+        presets.save(selected, number(s[14]), number(s[15]), lastShot.hitRpm, number(s[29]), number(s[2]));
         saves++;
-        Object[] row = shotRow("SAVE_" + selected);
-        shots.writeRow(row);
-        lastMark = "saved " + selected + ": " + presets.get(selected).text();
+        shots.writeRow(shotRow("SAVE_" + selected, null, ""));
+        lastMark = "saved " + selected + " from shot " + lastShot.number + ": " + presets.get(selected).text();
         recorder.event(lastMark);
         rumble(1);
     }
@@ -385,6 +456,16 @@ public class ShootingTestDm extends LinearOpMode {
         recorder.event(String.format("AUTO -> %s: %.0f RPM, hood %.3f", spot, p.rpm, p.hoodPos));
     }
 
+    private void refuse(String why) {
+        lastMark = "NOT SAVED: " + why;
+        recorder.event(lastMark);
+        rumble(3);
+    }
+
+    private static double number(Object value) {
+        return value instanceof Number ? ((Number) value).doubleValue() : Double.NaN;
+    }
+
     private void rumble(int blips) {
         try {
             if (blips == 1) {
@@ -397,16 +478,20 @@ public class ShootingTestDm extends LinearOpMode {
         }
     }
 
-    /** One shot-file row: this moment, plus the last FEED's values for a MADE / MISS. */
-    private Object[] shotRow(String result) {
+    /**
+     * One shot-file row: this moment, then for a SHOT its detector values, or for a SAVE the saved
+     * shot's values (shot_*).
+     */
+    private Object[] shotRow(String result, ShotDetectorDm.Shot shot, String problem) {
         TagCameraDm camera = aiming.camera();
         AprilTagClusterDetection cluster = camera.cluster(TARGET);
         boolean seen = cluster != null && cluster.ftcPose != null;
         TagCameraDm.FromRobot robot = seen ? TagCameraDm.fromRobot(cluster) : null;
-        boolean isMark = !result.equals("FEED");   // a SAVE row also carries the last FEED's values
-        Object[] f = isMark && atFeed != null ? atFeed : null;
+        boolean isSave = result.startsWith("SAVE");
+        Object[] f = isSave ? lastShotRow : null;
+        long nowMs = Math.round(sinceStart.milliseconds());
         return new Object[] {
-                Math.round(sinceStart.milliseconds()), result, round(angleDeg), ShooterDm.TARGET_RPM,
+                nowMs, result, round(angleDeg), ShooterDm.TARGET_RPM,
                 round(shooter.getAvgRPM()), round(shooter.getPower()), round(battery.getVoltage()),
                 seen, seen ? cluster.percentClusterFound : "", seen ? round(TagCameraDm.ageMs(cluster)) : "",
                 seen ? round(cluster.ftcPose.range) : "", seen ? round(cluster.ftcPose.bearing) : "",
@@ -414,11 +499,16 @@ public class ShootingTestDm extends LinearOpMode {
                 robot == null ? "" : round(robot.rangeIn), robot == null ? "" : round(robot.bearingDeg),
                 robot == null ? "" : round(robot.heightIn),
                 aiming.aimSource(), aiming.hasTarget() ? round(aiming.aimErrorDeg(drive)) : "",
-                isMark && feedNanos != 0 ? round((System.nanoTime() - feedNanos) / 1e9) : "",
+                isSave && lastShot != null ? round((nowMs - lastShot.detectedMs) / 1000.0) : "",
                 f == null ? "" : f[2], f == null ? "" : f[3], f == null ? "" : f[4], f == null ? "" : f[10],
                 f == null ? "" : f[11], f == null ? "" : f[14], f == null ? "" : f[15], f == null ? "" : f[16],
                 f == null ? "" : f[18],
-                round3(hood.position()), HoodDm.CALIBRATED, f == null ? "" : f[29]};
+                round3(hood.position()), HoodDm.CALIBRATED, f == null ? "" : f[29],
+                shot != null ? shot.number : f == null ? "" : f[32],
+                shot != null ? round(shot.hitRpm) : f == null ? "" : f[33],
+                f == null ? "" : f[34], f == null ? "" : f[35],
+                shot != null ? problem.isEmpty() : f == null ? "" : f[36],
+                shot != null ? problem : f == null ? "" : f[37]};
     }
 
     /** The lines the drivers need, at the top of the Driver Station. */
@@ -436,15 +526,24 @@ public class ShootingTestDm extends LinearOpMode {
                 shooter.getPower() * 100, shooter.isPowerMaxed() ? "POWER MAXED"
                         : shooter.atSpeed() ? String.format("READY (+/-%.0f)", ShooterDm.RPM_TOLERANCE) : "not ready"));
         AprilTagClusterDetection cluster = aiming.camera().cluster(TARGET);
-        if (cluster == null || cluster.ftcPose == null) {
-            dashboard.addLine("CAMERA  RED SCORING not in view" + (aiming.camera().working() ? "" : " [CAMERA DOWN]"));
+        if (!aiming.camera().working()) {
+            String problem = aiming.camera().problem();
+            dashboard.addLine("CAMERA DOWN" + (problem.isEmpty() ? "" : " (" + problem + ")")
+                    + ": shots don't count. STOP, then INIT again; check the camera's USB cable.");
+        } else if (cluster == null || cluster.ftcPose == null) {
+            dashboard.addLine("CAMERA  RED SCORING not in view: shots don't count");
         } else {
             TagCameraDm.FromRobot robot = TagCameraDm.fromRobot(cluster);
             dashboard.addLine(String.format("CAMERA  %.1f in, bearing %.1f deg, height %.1f in (%d%% of tags)",
                     robot.rangeIn, robot.bearingDeg, robot.heightIn, cluster.percentClusterFound));
         }
         dashboard.addLine("AIM  " + (aim.down() ? "LOCKED from " + aiming.aimSource() : "hold L1 to lock"));
-        dashboard.addLine(String.format("SHOTS  fed %d", fed));
+        dashboard.addLine(lastShot == null
+                ? String.format("BALLS  none through yet  (Square presses: %d)", fed)
+                : String.format("BALLS  %d  (Square presses: %d)   last: #%d at %.0f RPM, dip %s, %s", detector.count(),
+                        fed, lastShot.number, lastShot.hitRpm,
+                        lastShot.done() ? String.format("%.0f", lastShot.dipRpm()) : "...",
+                        lastShotProblem.isEmpty() ? "COUNTS" : "doesn't count: " + lastShotProblem));
         dashboard.addLine(String.format("SET SPOT  %s  (Cross = next; L1+R1+L2+R2 = save)   AUTO %s%s", selected,
                 auto ? "ON" : "off (Triangle)", auto ? (applied == null ? ", no preset near yet" : ", using " + applied) : ""));
         for (Spot spot : Spot.values()) {
@@ -461,6 +560,8 @@ public class ShootingTestDm extends LinearOpMode {
         recorder.put("aim_held", running && aim.down());
         recorder.put("feeding", running && feed.down());
         recorder.put("fed", fed);
+        recorder.put("shots_detected", detector.count());
+        recorder.put("shot_in_dip", detector.inDip() != null);
         recorder.put("spot_selected", selected.toString());
         recorder.put("auto", auto);
         recorder.put("auto_spot", applied == null ? "" : applied.toString());

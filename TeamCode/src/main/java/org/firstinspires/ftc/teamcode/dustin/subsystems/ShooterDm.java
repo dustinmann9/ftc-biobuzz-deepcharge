@@ -222,6 +222,11 @@ public class ShooterDm implements SubsystemDm {
         return powerMaxed;
     }
 
+    /** The encoder stopped making sense: speeds aren't to be trusted until the flywheel is turned on again. */
+    public boolean hasEncoderFault() {
+        return encoderFault;
+    }
+
     /** Power sent to the motors in the last update(), 0 to 1. */
     public double getPower() {
         return power;
