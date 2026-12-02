@@ -19,7 +19,13 @@ import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
  * A position servo reports nothing back: the code knows only where it last told the hood to go,
  * not where it is. The servo's own positions are absolute (0.5 is always the same shaft angle),
  * so moving the hood by hand doesn't change the calibration -- at PLAY the servo simply drives
- * back to the commanded spot. Re-calibrate if the gears are ever un-meshed and put back.
+ * back to the commanded spot. But sliding the hood gear out and back in can re-mesh it a tooth or
+ * more away, and then every number here (end stops, calibration, presets) is off.
+ *
+ * Re-meshing the same way every time (reset()): slide the hood gear out, press the touchpad (the
+ * servo goes to RESET_POS and holds), push the carrier down onto its bottom stop, slide the gear
+ * back in, lining up the marks drawn across both gears. RESET_POS is where the Hood Range Test
+ * found the bottom, so after this the carrier's bottom stop is at RESET_POS again.
  *
  * Angles come from a two-point calibration: set the hood to two servo positions, measure the
  * launch angle at each with a protractor, and enter them as CAL_POS_A / CAL_ANGLE_A and
@@ -62,6 +68,12 @@ public class HoodDm implements SubsystemDm {
      */
     public static double MIN_POS = 0.67;
     public static double MAX_POS = 0.775;
+    /**
+     * Servo position for re-meshing the hood gear with the carrier on its bottom stop (reset()).
+     * The bottom marks of 2026-12-01 (0.652 / 0.652 / 0.662). Just below MIN_POS on purpose: the
+     * only time the servo goes past the end stops.
+     */
+    public static double RESET_POS = 0.655;
     /** Where the first press after PLAY sends the hood, as an angle (degrees). */
     public static double START_ANGLE_DEG = 45;
     /** Holding a hood button repeats the step this often, ms. */
@@ -76,6 +88,7 @@ public class HoodDm implements SubsystemDm {
     private boolean started;     // the first press has happened: the servo is being driven
     private double position;     // what is (or will be) sent, 0-1
     private double sentPosition = Double.NaN;
+    private boolean atReset;     // holding RESET_POS for re-meshing, until the next move
     private long settleUntilNanos;
 
     public HoodDm(HardwareMap hardwareMap) {
@@ -134,6 +147,24 @@ public class HoodDm implements SubsystemDm {
         setPosition(pos);
     }
 
+    /**
+     * Servo to RESET_POS and hold, for re-meshing the hood gear (see the class comment). Outside
+     * the end stops on purpose; the next nudge comes back inside them.
+     */
+    public void reset() {
+        if (enabled) {
+            started = true;
+        }
+        position = RESET_POS;
+        atReset = true;
+        settleUntilNanos = System.nanoTime() + (long) (SETTLE_MS * 1e6);
+    }
+
+    /** Holding RESET_POS for re-meshing (until the next move). */
+    public boolean atReset() {
+        return atReset;
+    }
+
     /** True once the first press has sent the hood somewhere; before that, nothing is driven. */
     public boolean started() {
         return started;
@@ -141,6 +172,7 @@ public class HoodDm implements SubsystemDm {
 
     public void setPosition(double pos) {
         double next = clampPos(pos);
+        atReset = false;
         if (next != position) {
             double movedDeg = Math.abs(angleFor(next) - angleFor(position));
             settleUntilNanos = System.nanoTime() + (long) ((SETTLE_MS + SETTLE_MS_PER_DEG * movedDeg) * 1e6);
@@ -186,6 +218,9 @@ public class HoodDm implements SubsystemDm {
         if (!started) {
             dashboard.addData("Hood", String.format("not driven yet: the first press goes to %.1f deg (servo %.3f)  [%s]",
                     START_ANGLE_DEG, clampPos(positionFor(START_ANGLE_DEG)), status));
+        } else if (atReset) {
+            dashboard.addData("Hood", String.format("RESET: servo holding %.3f. Gear out, carrier down on its"
+                    + " bottom stop, gear back in with the marks lined up  [%s]", position, status));
         } else {
             dashboard.addData("Hood", String.format("%.1f deg%s, servo %.3f%s%s  [%s]", angleDeg(),
                     CALIBRATED ? "" : " (UNCALIBRATED guess)", position, atLimit() ? " AT END STOP" : "",
@@ -202,6 +237,7 @@ public class HoodDm implements SubsystemDm {
         recorder.put("hood_angle", angleDeg());
         recorder.put("hood_calibrated", CALIBRATED);
         recorder.put("hood_settled", settled());
+        recorder.put("hood_reset", atReset);
     }
 
     @Override

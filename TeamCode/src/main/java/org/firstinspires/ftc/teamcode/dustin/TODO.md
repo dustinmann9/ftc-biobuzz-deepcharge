@@ -179,6 +179,10 @@ Plan: two shooters, physically separate, each with its own motors and transport/
       the stops (0.67 = 30 deg, 0.775 = 60 deg), so 1 deg per press is a 0.0035 step and 45 deg
       starts mid-range. Earlier runs that day drove the servo down to 0.52 (below the bottom
       mark) without marking: check nothing strained there.
+- [x] **Hood reset for re-meshing** (2026-12-01): touchpad in the Hood Range Test and Shooting
+      Test sends the servo to `HoodDm.RESET_POS` (0.655, the bottom mark) and holds; slide the
+      gear out, push the carrier onto its bottom stop, slide the gear back in. Dustin is drawing
+      a line across both gears at that mesh to check alignment by eye. Not in the match TeleOp.
 - [ ] Gear slop: mark each end approaching from both directions (all marks so far came from the
       same side), to see how much the hood lags a direction change.
 - [ ] Calibrate angles: protractor at two servo positions -> `HoodDm.CAL_POS_A/B`, `CAL_ANGLE_A/B`.

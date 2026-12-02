@@ -33,6 +33,8 @@ import java.util.List;
  *   Square (x)          mark this position as the hood's MIN (the gamepad rumbles)
  *   Triangle (y)        mark this position as the hood's MAX
  *   Circle (b)          forget all marks
+ *   Touchpad (press)    reset: servo to HoodDm.RESET_POS and hold, for re-meshing the hood gear
+ *                       (gear out, carrier down on its bottom stop, gear back in; see HoodDm)
  * (PlayStation names; the SDK calls them x / y / b.)
  *
  * Marks go to /sdcard/FIRST/analysis/dm_hood_range_*.csv (one row each) and the robot log; every
@@ -70,6 +72,7 @@ public class HoodRangeTestDm extends LinearOpMode {
     private final ButtonDm markMin   = buttons.add(() -> gamepad1.x);
     private final ButtonDm markMax   = buttons.add(() -> gamepad1.y);
     private final ButtonDm clearAll  = buttons.add(() -> gamepad1.b);
+    private final ButtonDm reset     = buttons.add(() -> gamepad1.touchpad);
 
     @Override
     public void runOpMode() {
@@ -105,6 +108,13 @@ public class HoodRangeTestDm extends LinearOpMode {
     }
 
     private void move() {
+        if (reset.pressed()) {
+            started = true;
+            percent = HoodDm.RESET_POS * 100;
+            recorder.event(String.format("RESET: servo to %.1f%% for re-meshing", percent));
+            send();
+            return;
+        }
         double step = 0;
         if (up.repeated(REPEAT_MS)) {
             step = STEP_PERCENT;
@@ -124,6 +134,10 @@ public class HoodRangeTestDm extends LinearOpMode {
         } else {
             percent = Range.clip(percent + step, 0, 100);
         }
+        send();
+    }
+
+    private void send() {
         if (servo != null) {
             try {
                 servo.setPosition(percent / 100.0);
@@ -164,6 +178,8 @@ public class HoodRangeTestDm extends LinearOpMode {
         dashboard.addLine(String.format("D-pad Up/Down %.1f%% (hold: every %.0f ms), Right/Left %.1f%%",
                 STEP_PERCENT, REPEAT_MS, FINE_STEP_PERCENT));
         dashboard.addLine("Square = mark MIN, Triangle = mark MAX, Circle = forget marks");
+        dashboard.addLine(String.format("Touchpad = RESET (servo to %.1f%%): gear out, carrier down on its bottom stop,"
+                + " gear back in with the marks lined up", HoodDm.RESET_POS * 100));
         dashboard.addLine("MIN " + summary(mins));
         dashboard.addLine("MAX " + summary(maxes));
         if (!mins.isEmpty() && !maxes.isEmpty()) {
@@ -204,7 +220,8 @@ public class HoodRangeTestDm extends LinearOpMode {
         recorder.put("hood_percent", started ? percent : null);
         recorder.put("buttons", (gamepad1.dpad_up ? "DU " : "") + (gamepad1.dpad_down ? "DD " : "")
                 + (gamepad1.dpad_right ? "DR " : "") + (gamepad1.dpad_left ? "DL " : "")
-                + (gamepad1.x ? "X " : "") + (gamepad1.y ? "Y " : "") + (gamepad1.b ? "B" : ""));
+                + (gamepad1.x ? "X " : "") + (gamepad1.y ? "Y " : "") + (gamepad1.b ? "B " : "")
+                + (gamepad1.touchpad ? "TOUCHPAD" : ""));
         recorder.put("min_marks", mins.size());
         recorder.put("max_marks", maxes.size());
         recorder.endLoop();

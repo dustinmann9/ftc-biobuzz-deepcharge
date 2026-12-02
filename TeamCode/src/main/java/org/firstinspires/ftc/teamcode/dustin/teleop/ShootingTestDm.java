@@ -59,6 +59,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *                     until then)
  *   Circle [b] (hold) lock in place
  *   BACK              field-centric / robot-centric
+ *   Touchpad (press)  hood reset: servo to HoodDm.RESET_POS and hold, for re-meshing the hood
+ *                     gear (gear out, carrier down on its bottom stop, gear back in; see HoodDm)
  *
  * Start (INIT): robot at the red start, against the wall, centered on the HIVE and facing it, so
  * the camera learns where the CELL is (helps L1 when the tag is briefly out of view).
@@ -125,6 +127,8 @@ public class ShootingTestDm extends LinearOpMode {
     private int saves;
     private final ButtonDm lockPosition  = buttons.add(() -> pad.b);
     private final ButtonDm toggleCentric = buttons.add(() -> pad.back);
+    // gamepad1, not pad: the browser gamepad may not have a touchpad
+    private final ButtonDm hoodReset     = buttons.add(() -> gamepad1.touchpad);
 
     /** The shot file's columns: the mark, the settings, then the camera. */
     private static final String[] SHOT_COLUMNS = {
@@ -240,6 +244,11 @@ public class ShootingTestDm extends LinearOpMode {
 
     /** D-pad: launch angle (what the hood is set to by hand) and flywheel speed. */
     private void adjustSettings() {
+        if (hoodReset.pressed() && hood.present()) {
+            hood.reset();
+            angleDeg = hood.angleDeg();
+            recorder.event(String.format("hood RESET: servo to %.3f for re-meshing", hood.position()));
+        }
         boolean up = angleUp.repeated(HoodDm.HOLD_REPEAT_MS);
         boolean down = !up && angleDown.repeated(HoodDm.HOLD_REPEAT_MS);
         if (up || down) {
@@ -414,7 +423,10 @@ public class ShootingTestDm extends LinearOpMode {
 
     /** The lines the drivers need, at the top of the Driver Station. */
     private void showTop() {
-        dashboard.addLine(hood.present()
+        dashboard.addLine(hood.present() && hood.atReset()
+                ? String.format("HOOD RESET: servo holding %.3f. Gear out, carrier down on its bottom stop,"
+                        + " gear back in with the marks lined up. D-pad Up/Down to carry on.", hood.position())
+                : hood.present()
                 ? String.format("HOOD  %.1f deg%s, servo %.3f%s%s   (D-pad Up/Down)", angleDeg,
                         HoodDm.CALIBRATED ? "" : " (uncalibrated)", hood.position(),
                         hood.atLimit() ? " END STOP" : "", running && !hood.settled() ? " moving" : "")
@@ -477,6 +489,7 @@ public class ShootingTestDm extends LinearOpMode {
         if (g.left_stick_button) held.append("LS ");
         if (g.right_stick_button) held.append("RS ");
         if (g.back) held.append("BACK ");
+        if (g.touchpad) held.append("TOUCHPAD ");
         return held.toString().trim();
     }
 
