@@ -5,8 +5,8 @@ is kept separate from the rest of the code.
 
 ## Where things stand (2026-12-02)
 
-- Branch `dustin-dev` (local only, never pushed; 47 commits on Raj's master `be9fe4f`). The robot
-  runs `9e1bb36`. OpModes, group "Dustin": BioBuzz TeleOp, Camera Test, Shooting Test, Hood Range
+- Branch `dustin-dev`, backed up to the fork (`fork/dustin-dev`, no PR; 50 commits on Raj's
+  master `be9fe4f`). The robot runs `b5feaac` (adds the Hood Speed Test). OpModes, group "Dustin": BioBuzz TeleOp, Camera Test, Shooting Test, Hood Range
   Test. Robot configuration backups: `config/` (Biobuzz.xml has `hoodGears`, Expansion Hub 2
   servo port 5).
 - Robot today: one bare 6000 RPM shooter motor on `shooterBottom`; flower gate servo broken and
@@ -64,7 +64,7 @@ is kept separate from the rest of the code.
       stopped being written a few seconds after startup, so the bench test is only in the live
       buffer, which a power cycle clears. That file is what diagnosed competition 2. Power-cycle
       the robot and check the file grows before relying on it.
-- [ ] Push `dustin-dev` to the fork as a backup (no PR).
+- [x] Push `dustin-dev` to the fork as a backup (no PR). Done 2026-12-03 (`fork/dustin-dev`).
 - [x] Camera re-mounted (temporary mount, 2026-11-16). It's the same camera the configuration
       expects (UC852), so the warning below cleared. `Camera Test (Dustin)` is deployed: test it
       with the printed tags, and check the range against a tape measure.
