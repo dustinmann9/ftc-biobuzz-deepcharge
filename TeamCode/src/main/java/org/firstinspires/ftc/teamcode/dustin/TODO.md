@@ -3,18 +3,27 @@
 Work for `BioBuzz TeleOp (Dustin)` and what comes after it. See `readme.md` for how this folder
 is kept separate from the rest of the code.
 
-## Where things stand (2026-12-01)
+## Where things stand (2026-12-02)
 
-- Branch `dustin-dev` (local only, never pushed; 42 commits on Raj's master `be9fe4f`). The robot
-  runs the commit "hood end stops for the rebuilt hood" (2026-12-01). OpModes, group "Dustin": BioBuzz TeleOp, Camera Test, Shooting Test, Hood Range
-  Test. Robot configuration backups: `config/` (Biobuzz.xml now has `hoodGears`, Expansion Hub 2
+- Branch `dustin-dev` (local only, never pushed; 47 commits on Raj's master `be9fe4f`). The robot
+  runs `9e1bb36`. OpModes, group "Dustin": BioBuzz TeleOp, Camera Test, Shooting Test, Hood Range
+  Test. Robot configuration backups: `config/` (Biobuzz.xml has `hoodGears`, Expansion Hub 2
   servo port 5).
 - Robot today: one bare 6000 RPM shooter motor on `shooterBottom`; flower gate servo broken and
   unplugged; transportLeft servo replaced (reversed); hood gearbox on a torque servo.
-- **Hood rebuilt** (by 2026-12-01) after the polycarbonate extension snapped on 2026-11-27: a
-  printed carrier whose floor interleaves with the transport's. New range measured and set
-  (see "Hood"); angle calibration and the shot presets still to do. No presets file is on the
-  robot, so the Shooting Test starts with none saved.
+- **Hood rebuilt** (by 2026-12-01): a printed carrier whose floor interleaves with the
+  transport's. Range measured and set (see "Hood"). Re-mesh the hood gear with the touchpad reset
+  (carrier on its bottom stop); Dustin is marking a line across both gears. Angle calibration
+  still to do. Design drawings in `~/Pictures/hood_lip_to_scale.png` and `hood_s_ramp.png` (to
+  scale: wheel 94 mm, axle 141 mm above the base plate, ball 71 mm, lip radius 115, carrier 117).
+- **First shooting tests worked** (2026-12-01): three presets saved in the last run (see "Shot
+  data"). Proof of concept, not comp numbers, and saved with the target RPM; save them again
+  with the new code (measured RPM, eligible shots only).
+- **Camera USB**: the stream failed to start in three runs (see "Shot data"). Dustin is printing
+  a clip to hold the USB plug in the hub (USB has no latch, unlike the motor/servo connectors);
+  strain-relieve the camera end too. If "CAMERA DOWN" shows again, pull the robot log.
+- **Next:** try the new Shooting Test (BALLS line counts each ball; saves refuse a shot without
+  the camera); calibrate hood angles; re-save presets, then more distances; recovery boost.
 - Gamepad buttons: Dustin uses PlayStation names (Cross [a], Circle [b], Square [x],
   Triangle [y]); on-screen hints use them.
 
