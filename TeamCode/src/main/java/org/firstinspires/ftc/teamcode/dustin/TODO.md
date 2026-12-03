@@ -14,8 +14,9 @@ is kept separate from the rest of the code.
 - **Hood rebuilt** (by 2026-12-01): a printed carrier whose floor interleaves with the
   transport's. Range measured and set (see "Hood"). Re-mesh the hood gear with the touchpad reset
   (carrier on its bottom stop); Dustin is marking a line across both gears. Angle calibration
-  still to do. Design drawings in `~/Pictures/hood_lip_to_scale.png` and `hood_s_ramp.png` (to
-  scale: wheel 94 mm, axle 141 mm above the base plate, ball 71 mm, lip radius 115, carrier 117).
+  still to do. Design drawings in `drawings/` (also `~/Pictures`): `hood_lip_to_scale.png` and
+  `hood_s_ramp.png` to scale (wheel 94 mm, axle 141 mm above the base plate, ball 71 mm, lip
+  radius 115, carrier 117), `hood_rib_fingers.png` the strengthening plan below.
 - **First shooting tests worked** (2026-12-01): three presets saved in the last run (see "Shot
   data"). Proof of concept, not comp numbers, and saved with the target RPM; save them again
   with the new code (measured RPM, eligible shots only).
@@ -209,6 +210,15 @@ Plan: two shooters, physically separate, each with its own motors and transport/
       Test sends the servo to `HoodDm.RESET_POS` (0.655, the bottom mark) and holds; slide the
       gear out, push the carrier onto its bottom stop, slide the gear back in. Dustin is drawing
       a line across both gears at that mesh to check alignment by eye. Not in the match TeleOp.
+- [ ] **Carrier cracked** (2026-12-02, PLA) at the front: the solid rib joining the two side
+      plates, which carries every finger. Likely cause: printed with the axle vertical, so the
+      rib's layers run across its bending load (check the crack against the layer lines). Plan
+      (`drawings/hood_rib_fingers.png`): rib deeper OUTWARD (stiffness ~ depth^3; the ball face
+      stays put), a steel threaded rod (M4/M5) through the rib and both side plates, chamfers
+      where fingers and arms meet the rib, fewer but deeper fingers tapered toward the tip
+      (strength ~ width x depth^2; keep hood-finger gaps <= ~22 mm), 5-6 walls. Reprint in PETG
+      (on order): tougher between layers but ~40% less stiff, so check finger clearance. The
+      transport's fingers must change to match.
 - [ ] Gear slop: mark each end approaching from both directions (all marks so far came from the
       same side), to see how much the hood lags a direction change.
 - [ ] **Hood Speed Test** (written 2026-12-02, not yet run): Cross swings the hood end stop to

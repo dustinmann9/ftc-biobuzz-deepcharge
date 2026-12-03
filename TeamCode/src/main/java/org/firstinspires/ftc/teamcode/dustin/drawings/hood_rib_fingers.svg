@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1340" font-family="Helvetica, Arial" font-size="15">
+<defs><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker><marker id="ag" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+<rect width="1800" height="1340" fill="white"/>
+<text x="40" y="52" font-size="24" font-weight="bold">Launch hood carrier: a stronger front rib and fingers  (proportions illustrative, not your measurements)</text>
+<rect x="20" y="80" width="860" height="600" rx="10" fill="none" stroke="#bbb"/>
+<text x="40" y="115" font-size="19" font-weight="bold">A. Front rib, cut across (it spans between the two side plates)</text>
+<text x="40" y="142" >Stiffness grows with depth cubed. Grow it OUTWARD, away from the ball, so the gap to the wheel doesn't change.</text>
+<line x1="60" y1="520" x2="840" y2="520" stroke="#888" stroke-dasharray="6,5"/>
+<text x="60" y="542" font-size="13" fill="#666">face toward the ball</text>
+<line x1="110" y1="500" x2="110" y2="390" stroke="#555" stroke-width="3" marker-end="url(#ag)"/>
+<text x="128" y="400" font-size="13" fill="#555">outward</text>
+<text x="128" y="416" font-size="13" fill="#555">(away from</text>
+<text x="128" y="432" font-size="13" fill="#555">the wheel)</text>
+<rect x="210" y="440" width="80" height="80" fill="#f2b36b" stroke="#333" stroke-width="2"/>
+<circle cx="250" cy="480.0" r="13" fill="#555"/>
+<line x1="250" y1="585" x2="250" y2="528" stroke="#c0392b" stroke-width="3" marker-end="url(#ar)"/>
+<text x="250" y="612" text-anchor="middle" font-weight="bold">NOW</text>
+<text x="250" y="634" text-anchor="middle">1× stiff</text>
+<text x="250" y="654" text-anchor="middle" fill="#666">1× plastic</text>
+<rect x="420" y="400" width="80" height="120" fill="#f2b36b" stroke="#333" stroke-width="2"/>
+<circle cx="460" cy="460.0" r="13" fill="#555"/>
+<line x1="460" y1="585" x2="460" y2="528" stroke="#c0392b" stroke-width="3" marker-end="url(#ar)"/>
+<text x="460" y="612" text-anchor="middle" font-weight="bold">1.5× deeper</text>
+<text x="460" y="634" text-anchor="middle">3.4× stiffer</text>
+<text x="460" y="654" text-anchor="middle" fill="#666">1.5× plastic</text>
+<rect x="630" y="360" width="80" height="160" fill="#f2b36b" stroke="#333" stroke-width="2"/>
+<circle cx="670" cy="440.0" r="13" fill="#555"/>
+<line x1="670" y1="585" x2="670" y2="528" stroke="#c0392b" stroke-width="3" marker-end="url(#ar)"/>
+<text x="670" y="612" text-anchor="middle" font-weight="bold">2× deeper</text>
+<text x="670" y="634" text-anchor="middle">8× stiffer</text>
+<text x="670" y="654" text-anchor="middle" fill="#666">2× plastic</text>
+<text x="460" y="675" font-size="13" fill="#c0392b" text-anchor="middle">red arrows = the ball pushing</text>
+<line x1="682" y1="430" x2="730" y2="330" stroke="#555"/>
+<text x="735" y="305" font-size="14">steel threaded rod</text>
+<text x="735" y="323" font-size="14">(M4 / M5) through both</text>
+<text x="735" y="341" font-size="14">side plates, nut each end</text>
+<rect x="900" y="80" width="880" height="600" rx="10" fill="none" stroke="#bbb"/>
+<text x="920" y="115" font-size="19" font-weight="bold">C. One finger, side view (drawn straight; really it follows the arc)</text>
+<rect x="960" y="180" width="80" height="180" fill="#f2b36b" stroke="#333" stroke-width="2"/>
+<circle cx="1000" cy="270" r="13" fill="#555"/>
+<text x="1000" y="170" text-anchor="middle" font-weight="bold">front rib</text>
+<polygon points="1040,250 1100,304 1700,340 1700,360 1040,360" fill="#f2b36b" stroke="#333" stroke-width="2"/>
+<line x1="1041" y1="252" x2="1041" y2="358" stroke="#f2b36b" stroke-width="3"/>
+<circle cx="1450" cy="430" r="70" fill="#fff3b0" stroke="#333" stroke-width="2"/>
+<line x1="1450" y1="445" x2="1450" y2="368" stroke="#c0392b" stroke-width="3" marker-end="url(#ar)"/>
+<text x="1450" y="470" text-anchor="middle" font-size="14">ball</text>
+<line x1="1068" y1="290" x2="1120" y2="205" stroke="#555"/>
+<text x="1125" y="190" font-size="14">chamfer (or fillet) the inside corner:</text>
+<text x="1125" y="208" font-size="14">cracks start at sharp corners</text>
+<text x="1160" y="284" font-size="14">deep at the root, where bending is greatest</text>
+<text x="1700" y="328" font-size="14" text-anchor="end">thin at the tip</text>
+<text x="1000" y="385" font-size="13" text-anchor="middle" fill="#555">steel rod</text>
+<text x="1060" y="385" font-size="13" fill="#555">ball side stays flat</text>
+<text x="1060" y="402" font-size="13" fill="#555">(same gap to the wheel)</text>
+<text x="920" y="570" >Taper the OUTER side only: the face the ball rides on doesn't move.</text>
+<text x="920" y="596" >Print each finger so its layers run along it (lying flat), never across it.</text>
+<text x="920" y="622" >If the fingers and rib are one print, the joint at the root is the weak spot:</text>
+<text x="920" y="648" >the chamfer and the rod are what protect it.</text>
+<rect x="20" y="700" width="1760" height="620" rx="10" fill="none" stroke="#bbb"/>
+<text x="40" y="735" font-size="19" font-weight="bold">B. Fingers seen from the front, looking down the ball path   (hood = orange, transport = blue)</text>
+<text x="40" y="762" >Finger strength ∝ width × depth².  Keep the gap between two HOOD fingers to about 22 mm or less: the 71 mm ball dips ~1.7 mm into a 22 mm gap (~0.9 mm into 15 mm).</text>
+<line x1="95" y1="1000" x2="95" y2="925" stroke="#555" stroke-width="3" marker-end="url(#ag)"/>
+<text x="80" y="1020" font-size="13" fill="#555">outward</text>
+<rect x="160.0" y="976" width="16" height="24" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="198.9" y="976" width="16" height="24" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="237.7" y="976" width="16" height="24" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="276.6" y="976" width="16" height="24" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="315.4" y="976" width="16" height="24" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="354.3" y="976" width="16" height="24" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="393.1" y="976" width="16" height="24" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="432.0" y="976" width="16" height="24" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="470.9" y="976" width="16" height="24" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="509.7" y="976" width="16" height="24" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="548.6" y="976" width="16" height="24" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="587.4" y="976" width="16" height="24" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="626.3" y="976" width="16" height="24" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="665.1" y="976" width="16" height="24" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="704.0" y="976" width="16" height="24" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<line x1="176.0" y1="962" x2="237.7" y2="962" stroke="#555"/>
+<line x1="176.0" y1="956" x2="176.0" y2="968" stroke="#555"/><line x1="237.7" y1="956" x2="237.7" y2="968" stroke="#555"/>
+<text x="206.85714285714286" y="954" font-size="13" text-anchor="middle">15 mm</text>
+<rect x="1060.0" y="952" width="40" height="48" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="1125.0" y="952" width="40" height="48" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="1190.0" y="952" width="40" height="48" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="1255.0" y="952" width="40" height="48" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="1320.0" y="952" width="40" height="48" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="1385.0" y="952" width="40" height="48" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="1450.0" y="952" width="40" height="48" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<rect x="1515.0" y="952" width="40" height="48" fill="#8fb8e0" stroke="#333" stroke-width="1.5"/>
+<rect x="1580.0" y="952" width="40" height="48" fill="#f2b36b" stroke="#333" stroke-width="1.5"/>
+<line x1="1100.0" y1="938" x2="1190.0" y2="938" stroke="#555"/>
+<line x1="1100.0" y1="932" x2="1100.0" y2="944" stroke="#555"/><line x1="1190.0" y1="932" x2="1190.0" y2="944" stroke="#555"/>
+<text x="1145.0" y="930" font-size="13" text-anchor="middle">22.5 mm</text>
+<circle cx="440" cy="1142" r="142" fill="#fff3b0" stroke="#333" stroke-width="2"/>
+<text x="440" y="1200" text-anchor="middle">ball, 71 mm</text>
+<circle cx="1340" cy="1142" r="142" fill="#fff3b0" stroke="#333" stroke-width="2"/>
+<text x="1340" y="1200" text-anchor="middle">ball, 71 mm</text>
+<text x="440" y="810" text-anchor="middle" font-weight="bold" font-size="17">NOW: 8 thin hood fingers</text>
+<text x="440" y="834" text-anchor="middle">e.g. 4 mm wide × 6 mm deep</text>
+<text x="440" y="858" text-anchor="middle" fill="#666">4 × 6² = 144 per finger</text>
+<text x="1340" y="810" text-anchor="middle" font-weight="bold" font-size="17">PROPOSED: 5 wider, deeper hood fingers</text>
+<text x="1340" y="834" text-anchor="middle">10 mm wide × 12 mm deep</text>
+<text x="1340" y="858" text-anchor="middle" fill="#666">10 × 12² = 1440 per finger: about 10× stronger each (≈5× overall, fewer fingers share the ball)</text>
+<text x="40" y="1306" >The transport's fingers change with the hood's (they're a pair). Deeper fingers stick out further: check they clear everything above the hood at its top angle.</text>
+</svg>
