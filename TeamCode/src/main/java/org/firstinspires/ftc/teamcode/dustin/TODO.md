@@ -211,6 +211,11 @@ Plan: two shooters, physically separate, each with its own motors and transport/
       a line across both gears at that mesh to check alignment by eye. Not in the match TeleOp.
 - [ ] Gear slop: mark each end approaching from both directions (all marks so far came from the
       same side), to see how much the hood lags a direction change.
+- [ ] **Hood Speed Test** (written 2026-12-02, not yet run): Cross swings the hood end stop to
+      end stop (R1 = automatic, for a video for the coaches); Square / Triangle / Circle jump to
+      CLOSE / MEDIUM / FAR (hood + RPM), L1 cycles them, and the flywheel's time to speed is
+      logged to `dm_hood_speed_*.csv`. The hood's own travel time must come from the video
+      (frame count) -> set `HoodDm.SETTLE_MS` / `SETTLE_MS_PER_DEG` from it.
 - [ ] Calibrate angles: protractor at two servo positions -> `HoodDm.CAL_POS_A/B`, `CAL_ANGLE_A/B`.
 - [ ] Remember the last commanded hood position between runs, so the first press doesn't jump.
 
