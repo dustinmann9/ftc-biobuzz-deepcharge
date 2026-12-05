@@ -219,6 +219,17 @@ Plan: two shooters, physically separate, each with its own motors and transport/
       (strength ~ width x depth^2; keep hood-finger gaps <= ~22 mm), 5-6 walls. Reprint in PETG
       (on order): tougher between layers but ~40% less stiff, so check finger clearance. The
       transport's fingers must change to match.
+- [ ] **Club day 2026-12-03** (real field, shooting at the RED AUDIENCE CELL, tags 34-37; the Shooting
+      Test only accepts RED SCORING 30-33, so 46 of 62 shots were marked "CELL not in view").
+      The farthest spot needed the hood at its top stop (0.775; 60 deg by the printed parts'
+      geometry, not yet measured on the robot): home testing underestimated the height. Dustin is
+      redesigning the ramps so 60 deg is the START of the range, going higher. After the reprint: Hood Range Test (new MIN/MAX/RESET_POS), protractor
+      calibration, then re-save presets (CLOSE was overwritten at the club: 74.9 in, 2414 RPM,
+      hood 0.775). Flywheel findings from that run: battery did not cause the RPM changes (speed
+      held within ~10 RPM, 12.95 -> 12.45 V); follow-up shots < 1.2 s apart hit a wheel
+      50-120 RPM slow, because recovery uses at most ~0.67 power, then overshoots ~+130 RPM
+      (integral wind-up). Fix: recovery boost (full power when > ~100 RPM low) + freeze the
+      integral during dips. Robot data backed up to ~/Documents/DeepCharge/robot-backups/2026-12-03.
 - [ ] Gear slop: mark each end approaching from both directions (all marks so far came from the
       same side), to see how much the hood lags a direction change.
 - [ ] **Hood Speed Test** (written 2026-12-02, not yet run): Cross swings the hood end stop to
@@ -280,8 +291,17 @@ so one motor in either port works.
       Make the drive optional too, or fall back to the IMU (see Pinpoint fallback).
 - [ ] The camera test doesn't use GuardDm yet.
 
-## Autos (none in this folder yet)
+## Autos
 
+- [ ] **Tour autos** (`auto/`, written 2026-12-04/05, not yet run). One course (shoot at START,
+      garden, far spot B, flower 1, spot, flower 2, spot; Raj's positions and lanes, blue mirrored),
+      three OpModes: **Hive Vision Tour** (drive only: hive state, tips, tags in view, % each CELL
+      seen per stay/drive = blind spots), **Tour Shoot - Camera** and **Tour Shoot - Odometry**
+      (really shoot: aim, distance -> CLOSE/MEDIUM/FAR preset, feed; every ball logged with BOTH
+      measures in `dm_tour_*_shots_*.csv`). Odometry needs the CELLs' field spots
+      (`vision/CellSpotsDm`, `/sdcard/FIRST/dustin/tour_cell_spots.txt`): run the camera one
+      first, it measures and saves them. Turn the DS 30 s timer off. Presets need re-saving after
+      the hood reprint. Next: compare the two; plot what was seen where; hive-aware pathing.
 - [ ] Copy back the autos that are needed (Red/Blue Flower), suffixed `Dm`, with the recorder.
 - [ ] Wait for flywheel speed instead of fixed spin-up timers (same idea as PR #2).
 - [ ] Alternate shooting spots when the usual one is defended, once aiming from position works.
