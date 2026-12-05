@@ -2,7 +2,11 @@
 
 Dustin's working copy of the BioBuzz TeleOp (Pedro drive), so it can change without touching
 anyone else's code. It shows on the Driver Station as "BioBuzz TeleOp (Dustin)", in the "Dustin"
-group. No autos or backup TeleOp yet.
+group. No backup TeleOp yet.
+
+**How to run each test (buttons, steps, files): [docs/README.md](docs/README.md).** The test
+OpModes are Hood Range Test, Hood Speed Test, Shooting Test, Camera Test, and the tour autos in
+`auto/` (Hive Vision Tour, Tour Shoot - Camera, Tour Shoot - Odometry).
 
 "Camera Test (Dustin)" is a copy of it run from one gamepad, with the AprilTag camera
 (`subsystems/TagCameraDm`): the D-pad picks a CELL and the dashboard shows its range, bearing
