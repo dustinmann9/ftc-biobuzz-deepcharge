@@ -54,7 +54,7 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  *
  * START: in INIT, pick the alliance and put the robot at its start (against the wall, centered on
  * the up HIVE, facing it), and keep it still: the camera learns where the CELLs are from there.
- * Camera, HIVE state, target, lights: vision/AimingDm (the same as "Camera Test (Dustin)").
+ * Camera, HIVE state, target, lights: vision/AimingDm.
  * No camera: no target, L1/R1 do nothing, the TeleOp drives as before.
  *
  * OPERATOR -- gamepad 2:

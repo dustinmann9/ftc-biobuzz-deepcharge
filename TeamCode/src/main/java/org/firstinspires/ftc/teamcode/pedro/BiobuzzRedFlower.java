@@ -133,7 +133,7 @@ public class BiobuzzRedFlower extends OpMode {
     public static boolean FEED_ON_ARRIVAL = true;
 
     /** Intake power during this auto (TeleOp uses Intake.INTAKE_POWER). */
-    public static double INTAKE_POWER = 0.6;
+    public static double INTAKE_POWER = 0.55;   // 0.6 was too fast (club, 2026-12-05)
 
     /** Safety limit: give up on a drive after this long and carry on (e.g. pushing on a wall). */
     public static double PATH_TIMEOUT_MS = 2000;

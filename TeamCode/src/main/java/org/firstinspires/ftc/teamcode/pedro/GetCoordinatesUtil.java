@@ -6,7 +6,7 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@TeleOp(name = "Pedro 3.0 Position Tracker", group = "Utility")
+// @TeleOp(name = "Pedro 3.0 Position Tracker", group = "Utility")   // hidden from the Driver Station list 2026-12-05 (test/example); uncomment to bring back
 public class GetCoordinatesUtil extends OpMode {
 
     private Follower follower;

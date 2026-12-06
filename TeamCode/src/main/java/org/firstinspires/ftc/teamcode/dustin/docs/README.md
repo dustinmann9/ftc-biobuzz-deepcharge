@@ -6,10 +6,7 @@ the SDK's letter in brackets: Cross [a], Circle [b], Square [x], Triangle [y].
 | Test | Type | What it's for | Guide |
 |---|---|---|---|
 | Hood Range Test (Dustin) | TeleOp | Find the hood servo's real bottom and top | [hood-range-test.md](hood-range-test.md) |
-| Hood Speed Test (Dustin) | TeleOp | Video of end-to-end hood swings; time preset changes | [hood-speed-test.md](hood-speed-test.md) |
 | Shooting Test (Dustin) | TeleOp | Tune and save the CLOSE / MEDIUM / FAR shot presets | [shooting-test.md](shooting-test.md) |
-| Camera Test (Dustin) | TeleOp | Drive with the camera: hive state, aiming, lights | [camera-test.md](camera-test.md) |
-| Hive Vision Tour (Dustin) | Auto | Drive the match course; find the camera's blind spots | [tour-autos.md](tour-autos.md) |
 | Tour Shoot - Camera (Dustin) | Auto | Course + shooting, distance from the camera | [tour-autos.md](tour-autos.md) |
 | Tour Shoot - Odometry (Dustin) | Auto | Course + shooting, distance from odometry | [tour-autos.md](tour-autos.md) |
 
@@ -24,9 +21,8 @@ Each step depends on the one before it:
    `HoodDm.CAL_POS_A / CAL_ANGLE_A / CAL_POS_B / CAL_ANGLE_B`, then `CALIBRATED = true`.
    60 degrees is the new *start* of the range.
 3. **Shooting Test**: re-save CLOSE / MEDIUM / FAR. The old presets were for the old hood.
-4. **Hood Speed Test**: the coaches' video, and how long preset changes take.
-5. **Tour autos**: Hive Vision Tour, then Tour Shoot - Camera (it measures where the cells
-   are), then Tour Shoot - Odometry.
+4. **Tour autos**: Tour Shoot - Camera (it measures where the cells are), then Tour Shoot -
+   Odometry.
 
 ## Things every test shares
 

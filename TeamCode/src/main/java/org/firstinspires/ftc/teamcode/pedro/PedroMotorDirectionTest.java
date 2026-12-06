@@ -5,7 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
-@TeleOp(name = "Pedro Motor Direction Test", group = "Calibration")
+// @TeleOp(name = "Pedro Motor Direction Test", group = "Calibration")   // hidden from the Driver Station list 2026-12-05 (test/example); uncomment to bring back
 public class PedroMotorDirectionTest extends LinearOpMode {
 
     @Override

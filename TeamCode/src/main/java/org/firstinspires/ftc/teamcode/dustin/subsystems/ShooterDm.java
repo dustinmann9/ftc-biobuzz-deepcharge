@@ -21,6 +21,7 @@ import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
  * Both motors get the SAME power from one speed controller that reads shooterTop's encoder:
  *
  *   power = (KV * targetRPM + KS) * NOMINAL_VOLTS / battery  +  KP * (targetRPM - actualRPM)
+ *           +  KI * integral   (limited after each shot by ANTI_WINDUP)
  *
  * Same power means they can never fight over the speed. BOTTOM_REVERSED makes shooterBottom
  * push the gears the same way as shooterTop. Port Finder (raw power, one motor at a time)
@@ -85,6 +86,19 @@ public class ShooterDm implements SubsystemDm {
     public static double KI = 0.0003;
     /** The integral term never adds or removes more than this much power. */
     public static double MAX_I_POWER = 0.4;
+    /**
+     * Anti-windup. A shot drops the wheel a few hundred RPM; while it is low, the integral keeps
+     * adding power, which helps it recover quickly. But that extra power is still there once the
+     * wheel is back up, so it overshoots (2026-12-05: up to +200 RPM for ~2 s; balls fed 1.5-3 s
+     * after a shot hit a wheel ~40 RPM fast). With this on, the recovery is unchanged (the
+     * integral still builds during the dip), but the moment the wheel is back up to the target,
+     * the integral goes back to what it was before the shot. false = the old behaviour.
+     */
+    public static boolean ANTI_WINDUP = true;
+    /** Further below the target than this (fast reading) counts as a dip: a ball went through. */
+    public static double DIP_RPM = 75;
+    /** The wheel must stay within DIP_RPM of the target this long before its integral counts as "before the shot". */
+    public static double STEADY_MS = 300;
     public static double NOMINAL_VOLTS = 12.0;
     public static double MAX_POWER = 1.0;
     /**
@@ -117,6 +131,14 @@ public class ShooterDm implements SubsystemDm {
 
     private double power = 0;
     private double integral = 0;   // RPM-seconds of error
+    // Anti-windup: the integral while the wheel was steady, put back when a dip has recovered.
+    private double steadyIntegral = 0;
+    private boolean steadyKnown = false;   // false until the wheel has been steady once since spin-up
+    private boolean inDip = false;
+    private final ElapsedTime steadyTimer = new ElapsedTime();
+    private double windupCut = 0;          // power taken off this loop (0 = none)
+    private double lastWindupCut = 0;      // power taken off at the last cut
+    private int windupCuts = 0;
     private final ElapsedTime loopTimer = new ElapsedTime();
     private boolean powerMaxed = false;
     // This loop's readings, kept for the match recording so it doesn't ask the hub again.
@@ -183,6 +205,9 @@ public class ShooterDm implements SubsystemDm {
             encoderFault = false;   // turning it on again retries after a fault
             stalledTimer.reset();
             integral = 0;
+            steadyKnown = false;
+            inDip = false;
+            steadyTimer.reset();
         }
         this.spinning = spinning;
     }
@@ -352,13 +377,17 @@ public class ShooterDm implements SubsystemDm {
         double rpm = measuredRpm;
         double dt = Math.min(loopTimer.seconds(), 0.1);
         loopTimer.reset();
+        windupCut = 0;
         if (!spinning || TARGET_RPM <= 0 || noWheel() || encoderFault) {
             power = 0;
             integral = 0;
             powerMaxed = false;
+            steadyKnown = false;
+            inDip = false;
         } else {
             double feedforward = (KV * TARGET_RPM + KS) * NOMINAL_VOLTS / volts;
             double error = TARGET_RPM - rpm;
+            limitWindup(error);
             double unclipped = feedforward + KP * error + KI * integral;
             // Integrate only while it can help: not while the power is already flat out in the
             // direction the error wants (that would wind up and overshoot later).
@@ -401,6 +430,33 @@ public class ShooterDm implements SubsystemDm {
         }
     }
 
+    /**
+     * Anti-windup (see ANTI_WINDUP): remember the integral while the wheel is steady; when a dip
+     * has climbed back to the target, take back whatever the integral gained during the dip.
+     * Uses the fast reading, so the cut comes as soon as the wheel is back, not ~125 ms later.
+     */
+    private void limitWindup(double error) {
+        if (Math.abs(error) >= DIP_RPM) {
+            steadyTimer.reset();
+        }
+        if (error > DIP_RPM) {
+            inDip = true;
+        } else if (inDip) {
+            if (error <= 0) {   // back up to the target
+                inDip = false;
+                if (ANTI_WINDUP && steadyKnown && integral > steadyIntegral) {
+                    windupCut = KI * (integral - steadyIntegral);
+                    lastWindupCut = windupCut;
+                    windupCuts++;
+                    integral = steadyIntegral;
+                }
+            }
+        } else if (steadyTimer.milliseconds() > STEADY_MS) {
+            steadyIntegral = integral;
+            steadyKnown = true;
+        }
+    }
+
     @Override
     public void report(DashboardDm dashboard) {
         dashboard.section("SHOOTER");
@@ -417,6 +473,8 @@ public class ShooterDm implements SubsystemDm {
                 + "  (TICKS_PER_REV now " + TICKS_PER_REV + ")");
         dashboard.addData("Power / battery", Math.round(power * 100) / 100.0 + " / " + Math.round(volts * 10) / 10.0 + " V"
                 + (KI > 0 ? "  (integral " + Math.round(KI * integral * 100) / 100.0 + ")" : ""));
+        dashboard.addData("Anti-windup", !ANTI_WINDUP ? "OFF" : windupCuts == 0 ? "on, no cuts yet"
+                : "on, " + windupCuts + " cuts, last took off " + Math.round(lastWindupCut * 1000) / 1000.0 + " power");
         if (powerMaxed) {
             dashboard.addData("POWER MAXED", "full power and still " + Math.round(TARGET_RPM - measuredRpm)
                     + " RPM slow: friction (hood?) or a weak motor -- settings can't fix this");
@@ -447,6 +505,7 @@ public class ShooterDm implements SubsystemDm {
                 && Math.abs(avgRpm - TARGET_RPM) < RPM_TOLERANCE);
         recorder.put("shooter_power", power);
         recorder.put("shooter_i_power", KI * integral);
+        recorder.put("shooter_windup_cut", windupCut);
         recorder.put("shooter_power_maxed", powerMaxed);
         recorder.put("shooter_encoder_fault", encoderFault);
         if (encoderFault != recordedFault) {

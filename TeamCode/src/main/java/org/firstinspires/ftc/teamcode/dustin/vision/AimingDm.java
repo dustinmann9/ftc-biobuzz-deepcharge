@@ -65,6 +65,26 @@ public class AimingDm {
         return camera;
     }
 
+    /** The CELL being aimed at now: our up CELL, the override, or the fixed target. */
+    public Cell cell() {
+        return cell;
+    }
+
+    /** Our HIVE's up CELL, or null if not known yet. */
+    public Cell upCell() {
+        return hive.up(alliance);
+    }
+
+    /** True when our up CELL was worked out from the other one being down, not seen up. */
+    public boolean upInferred() {
+        return hive.inferred(alliance);
+    }
+
+    /** Seconds since either of our CELLs was last seen (infinite = never). */
+    public double upSeenSecAgo() {
+        return hive.lastSeenSec(alliance);
+    }
+
     /** Aim at this CELL only (and pick its alliance). Call before startInit(). */
     public void setFixedTarget(Cell target) {
         fixedTarget = target;
@@ -258,9 +278,11 @@ public class AimingDm {
         events.clear();
     }
 
-    /** Just the camera's view of the target CELL (no odometry): for the shooting test. */
+    /** Just the camera's view of the target CELL and the HIVE state (no odometry): for the shooting test. */
     public void recordCamera(MatchRecorderDm recorder, DriveTrainDm drive) {
         camera.record(recorder);
+        hive.record(recorder);
+        recorder.put("alliance", alliance.toString());
         AprilTagClusterDetection cluster = camera.cluster(cell);
         boolean seen = cluster != null && cluster.ftcPose != null;
         TagCameraDm.FromRobot robot = seen ? TagCameraDm.fromRobot(cluster) : null;

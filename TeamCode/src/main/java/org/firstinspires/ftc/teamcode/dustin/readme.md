@@ -5,16 +5,15 @@ anyone else's code. It shows on the Driver Station as "BioBuzz TeleOp (Dustin)",
 group. No backup TeleOp yet.
 
 **How to run each test (buttons, steps, files): [docs/README.md](docs/README.md).** The test
-OpModes are Hood Range Test, Hood Speed Test, Shooting Test, Camera Test, and the tour autos in
-`auto/` (Hive Vision Tour, Tour Shoot - Camera, Tour Shoot - Odometry).
-
-"Camera Test (Dustin)" is a copy of it run from one gamepad, with the AprilTag camera
-(`subsystems/TagCameraDm`): the D-pad picks a CELL and the dashboard shows its range, bearing
-and tag ids.
+OpModes are Hood Range Test, Shooting Test, and the tour autos in `auto/` (Tour Shoot - Camera,
+Tour Shoot - Odometry). Camera Test, Hood Speed Test and Hive Vision Tour were removed on
+2026-12-05 to shorten the Driver Station list (they're in git history before that date).
 
 Rules that keep merging conflict-free:
 
 - Only files in this folder change on this branch. Never edit code outside `dustin/`.
+  (Exception, asked for by Dustin on 2026-12-05: intake power 0.55 and `Transport.LEFT_REVERSED`
+  in Raj's code, and test/example OpModes hidden from the Driver Station list.)
 - Everything this folder uses is copied in, with a `Dm` suffix (`ShooterDm`, `PedroDriveDm`...),
   so a change elsewhere can't break these OpModes. Panels lists `@Configurable` classes by name,
   so the suffix also keeps their settings apart.

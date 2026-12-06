@@ -14,7 +14,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import static com.pedropathing.ivy.pedro.PedroCommands.hold;
 import static com.pedropathing.ivy.commands.Commands.*;
 
-@Autonomous(name = "Pedro Long Straight 180 Auto", group = "Autonomous")
+// @Autonomous(name = "Pedro Long Straight 180 Auto", group = "Autonomous")   // hidden from the Driver Station list 2026-12-05 (test/example); uncomment to bring back
 public class testpedro extends OpMode {
 
     private Follower follower;

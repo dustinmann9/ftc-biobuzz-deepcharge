@@ -38,7 +38,8 @@ import static com.pedropathing.api.Paths.line;
 /**
  * The tour autos: one match-like course, three ways to run it.
  *
- *   Hive Vision Tour (Dustin)        drives only (ShotSource.NONE): where can the camera see?
+ *   (drive only, ShotSource.NONE)    where can the camera see? No OpMode since 2026-12-05; to
+ *                                    bring it back, a one-line subclass like TourShootCameraDm
  *   Tour Shoot - Camera (Dustin)     really shoots; aims and measures the distance with the camera
  *   Tour Shoot - Odometry (Dustin)   really shoots; aims and measures the distance from Pedro's pose
  *                                    and the CELLs' saved field spots, never from the camera
@@ -157,7 +158,7 @@ public abstract class HiveTourBaseDm extends OpMode {
     public static double FEED_MS = 2500;
     /** Preloads take longer: three balls in a row. */
     public static double PRELOAD_FEED_MS = 3000;
-    /** No distance, or no presets saved: these (the MEDIUM fallback of the Hood Speed Test). */
+    /** No distance, or no presets saved: these (the first night's MEDIUM numbers). */
     public static double FALLBACK_RPM = 2190;
     public static double FALLBACK_HOOD_POS = 0.765;
     /** Balls this long after feeding stops still count for that volley, ms. */
@@ -419,7 +420,7 @@ public abstract class HiveTourBaseDm extends OpMode {
     }
 
     private String title() {
-        return source == ShotSource.NONE ? "Hive Vision Tour"
+        return source == ShotSource.NONE ? "Hive Tour (drive only)"
                 : source == ShotSource.CAMERA ? "Tour Shoot - CAMERA" : "Tour Shoot - ODOMETRY";
     }
 

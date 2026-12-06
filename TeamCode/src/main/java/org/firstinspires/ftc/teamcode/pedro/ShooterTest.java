@@ -4,7 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
-@TeleOp(name = "Shooter: Variable Speed Test", group = "Test")
+// @TeleOp(name = "Shooter: Variable Speed Test", group = "Test")   // hidden from the Driver Station list 2026-12-05 (test/example); uncomment to bring back
 public class ShooterTest extends LinearOpMode {
 
     private DcMotor shooterMotor = null;

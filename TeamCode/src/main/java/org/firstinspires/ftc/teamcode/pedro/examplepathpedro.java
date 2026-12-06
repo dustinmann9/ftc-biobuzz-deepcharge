@@ -13,7 +13,7 @@ import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
-@Autonomous(name = "Safe BioBuzz Ramp Auto", group = "Autonomous")
+// @Autonomous(name = "Safe BioBuzz Ramp Auto", group = "Autonomous")   // hidden from the Driver Station list 2026-12-05 (test/example); uncomment to bring back
 public class examplepathpedro extends OpMode {
 
     private Follower follower;

@@ -30,7 +30,7 @@ public class IntakeDm implements SubsystemDm {
     public static boolean REVERSED_2 = false;
 
     // Live-editable in Panels.
-    public static double INTAKE_POWER = 0.6;
+    public static double INTAKE_POWER = 0.55;   // 0.6 was too fast (club, 2026-12-05)
     public static double EJECT_POWER = -1.0;
 
     public enum State { OFF, INTAKE, EJECT }
@@ -42,6 +42,9 @@ public class IntakeDm implements SubsystemDm {
     /** Power used for INTAKE; NaN = INTAKE_POWER. Autos set their own. */
     private double intakePower = Double.NaN;
     private final boolean reversedUsed = REVERSED;   // what INIT actually used
+    private double power = 0;
+    /** The intake encoder's speed as of the last update(), ticks per second (NaN = can't read). */
+    private double ticksPerSec = Double.NaN;
 
     public IntakeDm(HardwareMap hardwareMap) {
         motor = ENABLED ? HardwareDm.get(hardwareMap, DcMotorEx.class, MOTOR_NAME, m -> setUp(m, REVERSED)) : null;
@@ -80,7 +83,6 @@ public class IntakeDm implements SubsystemDm {
 
     @Override
     public void update() {
-        double power;
         switch (state) {
             case INTAKE: power = Double.isNaN(intakePower) ? INTAKE_POWER : intakePower; break;
             case EJECT:  power = EJECT_POWER;  break;
@@ -88,6 +90,12 @@ public class IntakeDm implements SubsystemDm {
         }
         if (motor != null) {
             motor.setPower(power);
+            // Is there an encoder? A cable in gives a speed while it runs; none reads 0.
+            try {
+                ticksPerSec = motor.getVelocity();
+            } catch (RuntimeException error) {
+                ticksPerSec = Double.NaN;
+            }
         }
         if (motor2 != null) {
             motor2.setPower(power);
@@ -99,11 +107,16 @@ public class IntakeDm implements SubsystemDm {
         dashboard.section("INTAKE");
         dashboard.addData("Intake", state + "  [" + status + "]");
         dashboard.addData("Intake REVERSED (used at INIT)", reversedUsed);
+        dashboard.addData("Intake power / encoder", Math.round(power * 100) / 100.0 + " / "
+                + (Double.isNaN(ticksPerSec) ? "--" : Math.round(ticksPerSec) + " ticks/s")
+                + (power != 0 && ticksPerSec == 0 ? "  (0 while running: no encoder cable)" : ""));
     }
 
     @Override
     public void record(MatchRecorderDm recorder) {
         recorder.put("intake", state);
+        recorder.put("intake_power", power);
+        recorder.put("intake_ticks_per_s", ticksPerSec);
     }
 
     @Override

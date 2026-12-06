@@ -24,7 +24,7 @@ is kept separate from the rest of the code.
   a clip to hold the USB plug in the hub (USB has no latch, unlike the motor/servo connectors);
   strain-relieve the camera end too. If "CAMERA DOWN" shows again, pull the robot log.
 - **Next:** try the new Shooting Test (BALLS line counts each ball; saves refuse a shot without
-  the camera); calibrate hood angles; re-save presets, then more distances; recovery boost.
+  the camera); calibrate hood angles; re-save presets, then more distances; check anti-windup on the robot.
 - Gamepad buttons: Dustin uses PlayStation names (Cross [a], Circle [b], Square [x],
   Triangle [y]); on-screen hints use them.
 
@@ -230,9 +230,23 @@ Plan: two shooters, physically separate, each with its own motors and transport/
       50-120 RPM slow, because recovery uses at most ~0.67 power, then overshoots ~+130 RPM
       (integral wind-up). Fix: recovery boost (full power when > ~100 RPM low) + freeze the
       integral during dips. Robot data backed up to ~/Documents/DeepCharge/robot-backups/2026-12-03.
+- [ ] **Club session 2026-12-05** (Shooting Test, 233 balls, aiming at RED AUDIENCE by hand; no
+      shooting gate: the transport sat higher and the gate was too shallow for a ball; hood gear
+      unmeshed after raising its axle, so the angle was set by hand and the logged hood/angle
+      columns mean nothing). Very consistent shooter. Flywheel: back within ~0.4 s (median),
+      balls < 0.8 s apart hit ~20-70 RPM low, and the integral wound up during each dip, then
+      overshot up to +200 RPM for ~2 s (balls 1.5-3 s apart hit a median 40 RPM fast). Distances
+      not usable (measured to RED SCORING). Data: robot-backups/2026-12-05.
+      Done after it (not yet tried on the robot): `ShooterDm.ANTI_WINDUP` (the integral still builds
+      during a dip, then drops back to its pre-shot value once the wheel is back up to the
+      target; recovery unchanged); Shooting Test aims at our live up cell, alliance picked in INIT.
+      Next sessions: check the overshoot is gone (`shooter_windup_cut`, hit RPM vs gap), then
+      save presets at real distances.
 - [ ] Gear slop: mark each end approaching from both directions (all marks so far came from the
       same side), to see how much the hood lags a direction change.
-- [ ] **Hood Speed Test** (written 2026-12-02, not yet run): Cross swings the hood end stop to
+- [x] ~~**Hood Speed Test**~~ removed 2026-12-05 to shorten the Driver Station list, with Camera
+      Test and Hive Vision Tour (all in git history; Raj's test/example OpModes hidden too). Was
+      (written 2026-12-02, never run): Cross swings the hood end stop to
       end stop (R1 = automatic, for a video for the coaches); Square / Triangle / Circle jump to
       CLOSE / MEDIUM / FAR (hood + RPM), L1 cycles them, and the flywheel's time to speed is
       logged to `dm_hood_speed_*.csv`. The hood's own travel time must come from the video

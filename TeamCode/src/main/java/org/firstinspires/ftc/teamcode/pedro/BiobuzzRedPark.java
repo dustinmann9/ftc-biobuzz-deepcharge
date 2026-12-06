@@ -59,7 +59,7 @@ public class BiobuzzRedPark extends OpMode {
     /** Long enough for ALL balls to go through. Raise it if a ball is left behind. */
     public static double SHOOT_MS = 2000;
     /** Intake power during this auto (TeleOp uses Intake.INTAKE_POWER). */
-    public static double INTAKE_POWER = 0.6;
+    public static double INTAKE_POWER = 0.55;   // 0.6 was too fast (club, 2026-12-05)
     /** Safety limit: give up on the drive after this long. */
     public static double PATH_TIMEOUT_MS = 5000;
 

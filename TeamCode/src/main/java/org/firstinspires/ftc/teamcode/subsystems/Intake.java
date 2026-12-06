@@ -28,7 +28,7 @@ public class Intake implements Subsystem {
     public static boolean REVERSED_2 = false;
 
     // Live-editable in Panels.
-    public static double INTAKE_POWER = 0.6;
+    public static double INTAKE_POWER = 0.55;   // 0.6 was too fast (club, 2026-12-05)
     public static double EJECT_POWER = -1.0;
 
     public enum State { OFF, INTAKE, EJECT }

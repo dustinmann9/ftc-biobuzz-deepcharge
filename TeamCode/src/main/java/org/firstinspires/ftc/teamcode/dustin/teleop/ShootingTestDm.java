@@ -21,6 +21,7 @@ import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm.Cell;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TransportDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.AimingDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.HiveStateDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.ShotPresetsDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.ShotPresetsDm.Spot;
 import org.firstinspires.ftc.teamcode.dustin.vision.ShotWindowDm;
@@ -31,10 +32,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shooting test: shoot at the RED SCORING CELL (tags 30-33) from different spots, launch angles
- * and flywheel speeds, and save what works at three spots -- CLOSE, MEDIUM, FAR -- as shot
+ * Shooting test: shoot at our HIVE's up CELL from different spots, launch angles and flywheel
+ * speeds, and save what works at three spots -- CLOSE, MEDIUM, FAR -- as shot
  * presets (vision/ShotPresetsDm). AUTO then picks the preset for the robot's distance by itself,
  * to prove the idea before a curve replaces the three steps.
+ *
+ * Target: as in a match, our alliance's up CELL (vision/HiveStateDm, through AimingDm): the
+ * camera decides which CELL is up whenever it sees them, and between sightings the last known
+ * state holds. Alliance is picked in INIT (D-pad Left = BLUE, D-pad Right = RED); the tips stay
+ * live. Before the first sighting: whichever of our CELLs is in view, else SCORING.
  *
  * Setting a spot: drive there, pick the spot with Cross, adjust flywheel (D-pad Left/Right) and
  * hood (D-pad Up/Down) until shots go in, then press all four shoulder buttons. That saves the
@@ -63,7 +69,7 @@ import java.util.List;
  *   right stick click flywheel on / off
  *   D-pad Up / Down   hood angle + / - ANGLE_STEP_DEG (hold to repeat; the first press after
  *                     PLAY moves the hood to HoodDm.START_ANGLE_DEG)
- *   D-pad Right / Left flywheel speed + / - RPM_STEP (25)
+ *   D-pad Right / Left flywheel speed + / - RPM_STEP (25); in INIT: alliance RED / BLUE
  *   Cross [a]         spot to set: CLOSE -> MEDIUM -> FAR -> CLOSE ...
  *   L1 + R1 + L2 + R2 together   save the last ball's shot as this spot's preset (rumbles once;
  *                     three buzzes = refused, see the LAST line)
@@ -75,8 +81,9 @@ import java.util.List;
  *   Touchpad (press)  hood reset: servo to HoodDm.RESET_POS and hold, for re-meshing the hood
  *                     gear (gear out, carrier down on its bottom stop, gear back in; see HoodDm)
  *
- * Start (INIT): robot at the red start, against the wall, centered on the HIVE and facing it, so
- * the camera learns where the CELL is (helps L1 when the tag is briefly out of view).
+ * Start (INIT): pick the alliance, then put the robot at its start: against the wall, centered on
+ * the HIVE and facing it, so the camera learns where the CELLs are (helps L1 when the tag is
+ * briefly out of view).
  *
  * Two files in /sdcard/FIRST/analysis/:
  *   dm_shots_*.csv          one row per ball (SHOT, written when its dip ends: speed at contact,
@@ -97,8 +104,6 @@ public class ShootingTestDm extends LinearOpMode {
     public static double RPM_STEP = 25;
     public static double MIN_RPM = 0;
     public static double MAX_RPM = 6000;
-
-    private static final Cell TARGET = Cell.RED_SCORING;
 
     private PedroDriveDm drive;
     private DashboardDm dashboard;
@@ -158,7 +163,8 @@ public class ShootingTestDm extends LinearOpMode {
             "shot_angle_deg", "shot_target_rpm", "shot_rpm_avg", "shot_cam_range", "shot_cam_bearing",
             "shot_robot_range", "shot_robot_bearing", "shot_target_height", "shot_aim_error_deg",
             "hood_pos", "hood_calibrated", "shot_hood_pos",
-            "shot_number", "hit_rpm", "dip_rpm", "recovery_ms", "eligible", "not_eligible_why"};
+            "shot_number", "hit_rpm", "dip_rpm", "recovery_ms", "eligible", "not_eligible_why",
+            "alliance", "target_cell", "hive_up", "hive_up_inferred", "hive_seen_secs_ago"};
 
     private final com.qualcomm.robotcore.util.ElapsedTime sinceStart = new com.qualcomm.robotcore.util.ElapsedTime();
     private BatteryDm battery;
@@ -172,7 +178,6 @@ public class ShootingTestDm extends LinearOpMode {
         shooter = new ShooterDm(hardwareMap);
         hood = new HoodDm(hardwareMap);
         aiming = new AimingDm(hardwareMap);
-        aiming.setFixedTarget(TARGET);
         battery = new BatteryDm(hardwareMap);
 
         recorder = new MatchRecorderDm("dm_shooting_test", battery);
@@ -209,10 +214,16 @@ public class ShootingTestDm extends LinearOpMode {
         while (opModeInInit()) {
             readGamepad();
             intakeOn.setOn(false);   // a tap in INIT mustn't start the intake at PLAY
-            adjustSettings();
+            if (rpmDown.pressed()) {
+                aiming.pickAlliance(HiveStateDm.Alliance.BLUE, drive);
+            } else if (rpmUp.pressed()) {
+                aiming.pickAlliance(HiveStateDm.Alliance.RED, drive);
+            }
+            adjustSettings(false);
             guard.run("drive", drive::update);
             guard.run("camera", () -> aiming.update(drive));
-            dashboard.addLine("Shooting Test: target RED SCORING (tags 30-33). Robot at the red start, still. PLAY.");
+            dashboard.addLine("Shooting Test: " + aiming.alliance() + " (D-pad Left = BLUE, Right = RED)."
+                    + " Robot at that start, against the wall facing the HIVE, still. PLAY.");
             dashboard.addLine("Shot presets: " + presets.loadResult());
             showTop();
             guard.run("shooter", () -> shooter.report(dashboard));
@@ -232,7 +243,7 @@ public class ShootingTestDm extends LinearOpMode {
 
         while (opModeIsActive()) {
             readGamepad();
-            adjustSettings();
+            adjustSettings(true);
             guard.run("camera", () -> aiming.update(drive));
             guard.run("presets", this::autoApply);
             guard.run("drive", this::updateDriving);
@@ -263,8 +274,8 @@ public class ShootingTestDm extends LinearOpMode {
         buttons.update();
     }
 
-    /** D-pad: launch angle (what the hood is set to by hand) and flywheel speed. */
-    private void adjustSettings() {
+    /** D-pad: launch angle (what the hood is set to by hand) and flywheel speed (not in INIT: alliance). */
+    private void adjustSettings(boolean rpmButtons) {
         if (hoodReset.pressed() && hood.present()) {
             hood.reset();
             angleDeg = hood.angleDeg();
@@ -282,6 +293,9 @@ public class ShootingTestDm extends LinearOpMode {
             }
             recorder.event(String.format("angle %.1f (hood servo %.3f%s)", angleDeg, hood.position(),
                     hood.atLimit() ? ", at end stop" : ""));
+        }
+        if (!rpmButtons) {
+            return;
         }
         if (rpmUp.pressed()) {
             ShooterDm.TARGET_RPM = Math.min(MAX_RPM, ShooterDm.TARGET_RPM + RPM_STEP);
@@ -375,7 +389,7 @@ public class ShootingTestDm extends LinearOpMode {
     private String notEligibleWhy() {
         List<String> why = new ArrayList<>();
         TagCameraDm camera = aiming.camera();
-        AprilTagClusterDetection cluster = camera.cluster(TARGET);
+        AprilTagClusterDetection cluster = camera.cluster(aiming.cell());
         if (!camera.working()) {
             why.add("camera down");
         } else if (cluster == null || cluster.ftcPose == null) {
@@ -484,7 +498,7 @@ public class ShootingTestDm extends LinearOpMode {
      */
     private Object[] shotRow(String result, ShotDetectorDm.Shot shot, String problem) {
         TagCameraDm camera = aiming.camera();
-        AprilTagClusterDetection cluster = camera.cluster(TARGET);
+        AprilTagClusterDetection cluster = camera.cluster(aiming.cell());
         boolean seen = cluster != null && cluster.ftcPose != null;
         TagCameraDm.FromRobot robot = seen ? TagCameraDm.fromRobot(cluster) : null;
         boolean isSave = result.startsWith("SAVE");
@@ -508,7 +522,10 @@ public class ShootingTestDm extends LinearOpMode {
                 shot != null ? round(shot.hitRpm) : f == null ? "" : f[33],
                 f == null ? "" : f[34], f == null ? "" : f[35],
                 shot != null ? problem.isEmpty() : f == null ? "" : f[36],
-                shot != null ? problem : f == null ? "" : f[37]};
+                shot != null ? problem : f == null ? "" : f[37],
+                aiming.alliance().toString(), aiming.cell().toString(), HiveStateDm.shortName(aiming.upCell()),
+                aiming.upCell() != null && aiming.upInferred(),
+                Double.isInfinite(aiming.upSeenSecAgo()) ? "" : round(aiming.upSeenSecAgo())};
     }
 
     /** The lines the drivers need, at the top of the Driver Station. */
@@ -525,13 +542,14 @@ public class ShootingTestDm extends LinearOpMode {
                 shooter.isSpinning() ? "ON" : "OFF", ShooterDm.TARGET_RPM, shooter.getAvgRPM(),
                 shooter.getPower() * 100, shooter.isPowerMaxed() ? "POWER MAXED"
                         : shooter.atSpeed() ? String.format("READY (+/-%.0f)", ShooterDm.RPM_TOLERANCE) : "not ready"));
-        AprilTagClusterDetection cluster = aiming.camera().cluster(TARGET);
+        dashboard.addLine(targetLine());
+        AprilTagClusterDetection cluster = aiming.camera().cluster(aiming.cell());
         if (!aiming.camera().working()) {
             String problem = aiming.camera().problem();
             dashboard.addLine("CAMERA DOWN" + (problem.isEmpty() ? "" : " (" + problem + ")")
                     + ": shots don't count. STOP, then INIT again; check the camera's USB cable.");
         } else if (cluster == null || cluster.ftcPose == null) {
-            dashboard.addLine("CAMERA  RED SCORING not in view: shots don't count");
+            dashboard.addLine("CAMERA  " + HiveStateDm.shortName(aiming.cell()) + " not in view: shots don't count");
         } else {
             TagCameraDm.FromRobot robot = TagCameraDm.fromRobot(cluster);
             dashboard.addLine(String.format("CAMERA  %.1f in, bearing %.1f deg, height %.1f in (%d%% of tags)",
@@ -550,6 +568,17 @@ public class ShootingTestDm extends LinearOpMode {
             dashboard.addLine((spot == selected ? "> " : "  ") + spot + ": " + presets.get(spot).text());
         }
         dashboard.addLine("LAST  " + lastMark);
+    }
+
+    /** Which CELL is up and how sure, and which one we're aiming at. */
+    private String targetLine() {
+        Cell up = aiming.upCell();
+        double ago = aiming.upSeenSecAgo();
+        String sure = up == null ? "not seen yet"
+                : ago < 0.5 ? (aiming.upInferred() ? "inferred, in view" : "in view")
+                : String.format("seen %.0f s ago%s", ago, aiming.upInferred() ? ", inferred" : "");
+        return String.format("TARGET  %s %s   (up: %s, %s)", aiming.alliance(), HiveStateDm.shortName(aiming.cell()),
+                HiveStateDm.shortName(up), sure);
     }
 
     private void recordLoop() {

@@ -1,17 +1,16 @@
 # Tour autos (Dustin)
 
-**Type:** Autonomous. **Code:** `auto/HiveTourBaseDm.java` (everything), plus `HiveTourDm`,
+**Type:** Autonomous. **Code:** `auto/HiveTourBaseDm.java` (everything), plus
 `TourShootCameraDm`, `TourShootOdometryDm` (one line each). Settings in Panels: `HiveTourBaseDm`.
 
-Three autos drive the same match-like course:
+Two autos drive the same match-like course:
 
 | Driver Station name | What it does |
 |---|---|
-| **Hive Vision Tour (Dustin)** | Drives only, nothing else runs. Where can the camera see the cells, and where can't it? |
 | **Tour Shoot - Camera (Dustin)** | Drives and really shoots. Aims and measures the distance with the **camera**. Also measures where each cell is on the field and saves it |
 | **Tour Shoot - Odometry (Dustin)** | Drives and really shoots. Aims and measures the distance from **Pedro's pose** and the saved cell positions. The camera is never used for the shot |
 
-All three track both hives the whole time and count tips.
+Both track both hives the whole time and count tips.
 
 ## The course (red; blue is the same turned half a turn around the field center)
 
