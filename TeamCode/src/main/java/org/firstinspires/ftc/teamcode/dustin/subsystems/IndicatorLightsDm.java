@@ -9,8 +9,9 @@ import org.firstinspires.ftc.teamcode.dustin.lib.DashboardDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
 
 /**
- * Two goBILDA RGB Indicator Lights (3118-0808-0002) for the drivers, on servo ports, configured as
- * servos named HIVE_LIGHT and SHOT_LIGHT. The color is set by the pulse width: about 1100 us red,
+ * goBILDA RGB Indicator Lights (3118-0808-0002) for the drivers, on servo ports, configured as
+ * servos named SHOT_LIGHT (red / yellow / green: can the robot shoot now, see
+ * AimingDm.updateLights) and, optionally, HIVE_LIGHT. Either, both or neither may be fitted. The color is set by the pulse width: about 1100 us red,
  * through orange, yellow, green (1500 us), azure and blue, to violet near 1900 us; above 1900 us
  * is solid white; below about 1000 us is off. Total Chaos uses red 1120, green 1500, white 2200.
  *

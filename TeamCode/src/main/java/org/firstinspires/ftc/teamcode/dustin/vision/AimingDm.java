@@ -40,6 +40,7 @@ public class AimingDm {
     private final HiveStateDm hive = new HiveStateDm();
     private final TargetTrackerDm tracker = new TargetTrackerDm();
     private final ShotWindowDm shotWindow = new ShotWindowDm();
+    private final ShotTableDm shotTable = new ShotTableDm();
     private final IndicatorLightsDm lights;
 
     private Alliance alliance = Alliance.RED;
@@ -50,6 +51,9 @@ public class AimingDm {
     /** The CELL being aimed at. */
     private Cell cell = Cell.RED_SCORING;
     private boolean goodShot;
+    private boolean seesTags;       // the target CELL's tags are in view this loop
+    private boolean readyToShoot;   // GREEN: tags seen, in range and aimed, flywheel and hood ready
+    private boolean atRpm;          // flywheel on and at the speed ShotTableDm wants for this distance
     private final List<String> events = new ArrayList<>();
 
     public AimingDm(HardwareMap hardwareMap) {
@@ -188,29 +192,58 @@ public class AimingDm {
         return goodShot;
     }
 
+    /** The flywheel speed ShotTableDm wants from where the robot is now (a stub: one speed). */
+    public double targetRpm(DriveTrainDm drive) {
+        return shotTable.targetRpm(distanceIn(drive));
+    }
+
+    /** The shot light is GREEN: tags in view, in range and aimed, flywheel at speed, hood there. */
+    public boolean readyToShoot() {
+        return readyToShoot;
+    }
+
     /**
-     * The two driver lights, and the same as the top two lines of the dashboard. HIVE light:
-     * color = the CELL aimed at (orange SCORING, azure AUDIENCE), blinking when it isn't our
-     * known up CELL, off = no target. SHOT light: green good shot, yellow target but not yet,
-     * red no target, blinking = camera down (odometry only), white = no target and no camera.
+     * The driver lights, and the same as the top two lines of the dashboard.
+     *
+     * SHOT light ("shotLight"), what the driver watches while holding L1:
+     *   RED    = the camera can't see the target CELL's tags (or the camera is down)
+     *   YELLOW = it sees them, but the shot isn't ready (range or aim, flywheel, or hood)
+     *   GREEN  = it sees them, and isInRange() && isAtRpm() (ShotTableDm, stubs for now), the
+     *            front is aimed (ShotWindowDm) and the hood has reached its angle: ready to shoot
+     * HIVE light ("hiveLight", optional): color = the CELL aimed at (orange SCORING, azure
+     * AUDIENCE), blinking when it isn't our known up CELL, off = no target.
+     * A light missing from the robot config is simply skipped.
+     *
+     * @param flywheelOn  the flywheel is spinning
+     * @param avgRpm      its averaged speed (ShooterDm.getAvgRPM())
+     * @param hoodReady   hood has reached its commanded angle (true if there is no hood)
      */
-    public void updateLights(DriveTrainDm drive, DashboardDm dashboard) {
+    public void updateLights(DriveTrainDm drive, DashboardDm dashboard, boolean flywheelOn, double avgRpm,
+                             boolean hoodReady) {
         Cell up = hive.up(alliance);
         boolean target = tracker.hasTarget();
-        goodShot = shotWindow.good(tracker, drive.pose());
+        goodShot = shotWindow.good(tracker, drive.pose(), shotTable);
+        atRpm = flywheelOn && shotTable.isAtRpm(avgRpm, distanceIn(drive));
+        boolean flywheelReady = atRpm;
+        AprilTagClusterDetection cluster = camera.working() ? camera.cluster(cell) : null;
+        seesTags = cluster != null && cluster.ftcPose != null;
+        readyToShoot = seesTags && goodShot && flywheelReady && hoodReady;
 
         Color hiveColor = !target ? Color.OFF : cell == alliance.scoring ? Color.ORANGE : Color.AZURE;
         lights.setHive(hiveColor, target && cell != up);
-        Color shotColor = !target ? (camera.working() ? Color.RED : Color.WHITE)
-                : goodShot ? Color.GREEN : Color.YELLOW;
-        lights.setShot(shotColor, target && !camera.working());
+        lights.setShot(!seesTags ? Color.RED : readyToShoot ? Color.GREEN : Color.YELLOW, false);
         lights.update();
 
         dashboard.addLine("UP: " + HiveStateDm.shortName(up)
                 + (up != null && hive.inferred(alliance) ? " (inferred)" : "")
                 + "   AIMING AT: " + (target ? HiveStateDm.shortName(cell) : "nothing")
                 + (override != null ? " (OVERRIDE)" : ""));
-        dashboard.addLine("SHOT: " + shotWindow.why() + (camera.working() ? "" : "   [CAMERA DOWN]"));
+        dashboard.addLine("SHOT: " + (readyToShoot ? "READY" : !seesTags ? "can't see the tags"
+                : !goodShot ? shotWindow.why()
+                : !flywheelReady ? (flywheelOn ? "flywheel not at " + Math.round(shotTable.targetRpm(distanceIn(drive)))
+                        + " RPM" : "flywheel off")
+                : "hood still moving")
+                + (camera.working() ? "" : "   [CAMERA DOWN]"));
     }
 
     /** All the vision sections of the dashboard. */
@@ -257,6 +290,11 @@ public class AimingDm {
         recorder.put("alliance", alliance.toString());
         recorder.put("target_override", override == null ? "" : HiveStateDm.shortName(override));
         recorder.put("good_shot", goodShot);
+        recorder.put("sees_target_tags", seesTags);
+        recorder.put("ready_to_shoot", readyToShoot);
+        recorder.put("at_table_rpm", atRpm);
+        recorder.put("table_rpm", shotTable.targetRpm(distanceIn(drive)));
+        recorder.put("table_hood_deg", shotTable.hoodAngleDeg(distanceIn(drive)));
         recorder.put("shot_why", shotWindow.why());
         tracker.record(recorder, drive.pose());
 

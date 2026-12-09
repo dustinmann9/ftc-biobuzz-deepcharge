@@ -230,6 +230,12 @@ Plan: two shooters, physically separate, each with its own motors and transport/
       50-120 RPM slow, because recovery uses at most ~0.67 power, then overshoots ~+130 RPM
       (integral wind-up). Fix: recovery boost (full power when > ~100 RPM low) + freeze the
       integral during dips. Robot data backed up to ~/Documents/DeepCharge/robot-backups/2026-12-03.
+- [ ] **Shot table (vision/ShotTableDm) is a STUB.** `isInRange()` is true at any known distance;
+      `targetRpm()` / `hoodAngleDeg()` return one shot's numbers everywhere: 2275 RPM, hood ~42 deg
+      (2026-12-09 preliminary test, far, dead on; distance not measured). The TeleOp's flywheel
+      and SHOT light (`shotLight`: red no tags / yellow not ready / green ready) use it. Thursday
+      club session: capture distance, angle around the cell, RPM and hood per good shot, then
+      replace the STUB bodies with the real table (keep the signatures).
 - [ ] **Club session 2026-12-05** (Shooting Test, 233 balls, aiming at RED AUDIENCE by hand; no
       shooting gate: the transport sat higher and the gate was too shallow for a ball; hood gear
       unmeshed after raising its axle, so the angle was set by hand and the logged hood/angle
@@ -299,8 +305,8 @@ overheat and burn out. Likely cause, not proven.
 
 Every subsystem looks its parts up with `lib/HardwareDm` (missing or failing = null, logged) and
 the match TeleOp and shooting test run each part through `lib/GuardDm` (an exception costs that
-part one loop, and is recorded). The shooter reads whichever encoder turns (`RPM_SOURCE = AUTO`),
-so one motor in either port works.
+part one loop, and is recorded). The shooter is one motor, `shooterBottom` (the second motor,
+`shooterTop`, was removed from the code 2026-12-09; its config entry can go once that's installed).
 - [ ] Still required: the drivetrain motors and the Pinpoint (Pedro won't start without them).
       Make the drive optional too, or fall back to the IMU (see Pinpoint fallback).
 - [ ] The camera test doesn't use GuardDm yet.

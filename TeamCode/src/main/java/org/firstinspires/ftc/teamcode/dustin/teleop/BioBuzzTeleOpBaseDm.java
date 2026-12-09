@@ -23,6 +23,7 @@ import org.firstinspires.ftc.teamcode.dustin.subsystems.TagCameraDm;
 import org.firstinspires.ftc.teamcode.dustin.subsystems.TransportDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.AimingDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.HiveStateDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.ShotTableDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.ShotWindowDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
 
@@ -46,6 +47,10 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  *   L1 (left bumper)  hold: aim at the target CELL (left stick still drives). From the camera
  *                     when the tag is in view, from odometry when it isn't; no target = the
  *                     right stick turns as usual
+ *                     SHOT light ("shotLight", optional): RED can't see the target CELL's tags,
+ *                     YELLOW sees them but not ready, GREEN ready to shoot (isInRange() &&
+ *                     isAtRpm() from vision/ShotTableDm -- stubs for now -- aimed, hood at its
+ *                     angle). See AimingDm.updateLights().
  *   R1 (right bumper) hold: drive to the shooting spot and aim (sticks ignored); let go to stop
  *   D-pad Left/Right  INIT only: alliance BLUE / RED, and its match start pose
  *   D-pad Up          target override: SCORING, press again for AUDIENCE...
@@ -61,7 +66,7 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  *   right bumper      toggle intake + transportLeft (press on / press off): balls come in
  *                     and wait, since transportRight stays still
  *   left bumper       hold: intake + transportLeft + transportRight all backwards (unjam)
- *   D-pad Up          start shooter flywheel (both motors)
+ *   D-pad Up          start shooter flywheel (speed from vision/ShotTableDm)
  *   D-pad Down        stop shooter flywheel
  *   X (hold)          shoot: turns the flywheel on (it stays on until D-pad Down) and runs
  *                     transportRight into it; also switches intake + transportLeft on if they
@@ -148,7 +153,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
                 .replaceAll("_$", ""), new BatteryDm(hardwareMap));
         recorder.watchSettings(DriverSettingsDm.class, PedroDriveDm.class, IntakeDm.class,
                 TransportDm.class, ShooterDm.class, FlowerGateDm.class, HoodDm.class, TagCameraDm.class,
-                TargetTrackerDm.class, HiveStateDm.class, ShotWindowDm.class,
+                TargetTrackerDm.class, HiveStateDm.class, ShotWindowDm.class, ShotTableDm.class,
                 IndicatorLightsDm.class, MatchRecorderDm.class);
         LogDm.info("OpMode %s INIT", getClass().getSimpleName());
         guard = new GuardDm(recorder);
@@ -198,7 +203,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             dashboard.addLine("BioBuzz TeleOp [" + drive.name() + "] ready. D-pad Left/Right: alliance "
                     + aiming.alliance() + ". Press PLAY.");
             dashboard.addLine("Robot against the wall, centered on the up HIVE, facing it, and still.");
-            guard.run("lights", () -> aiming.updateLights(drive, dashboard));
+            guard.run("lights", () -> aiming.updateLights(drive, dashboard, shooter.isSpinning(), shooter.getAvgRPM(), hoodReady()));
             guard.run("camera", () -> aiming.report(dashboard, drive));
             guard.run("drive", () -> drive.report(dashboard));
             dashboard.update();
@@ -221,7 +226,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             updateDriving();
             guard.run("drive", drive::update);
             updateMechanisms();
-            guard.run("lights", () -> aiming.updateLights(drive, dashboard));
+            guard.run("lights", () -> aiming.updateLights(drive, dashboard, shooter.isSpinning(), shooter.getAvgRPM(), hoodReady()));
             updateDashboard();
             recordLoop();
         }
@@ -312,6 +317,11 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         drive.drive(cmdForward, cmdLeft, cmdTurn);
     }
 
+    /** For the shot light: the hood has reached its angle. No hood (missing) = nothing to wait for. */
+    private boolean hoodReady() {
+        return !hood.present() || (hood.started() && hood.settled());
+    }
+
     private void updateMechanisms() {
         // Ejecting wins over the toggle and lasts only while held. The toggle is left alone,
         // so letting go puts the intake back to what it was doing.
@@ -346,6 +356,8 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
 
         guard.run("intake", () -> intake.update());
         guard.run("transport", () -> transport.update());
+        // Flywheel speed from the shot table (vision/ShotTableDm; a stub: one speed everywhere).
+        ShooterDm.TARGET_RPM = aiming.targetRpm(drive);
         guard.run("shooter", () -> shooter.update());
         guard.run("flowerGate", () -> flowerGate.update());
         boolean hoodStepUp = hoodUp.repeated(HoodDm.HOLD_REPEAT_MS);
