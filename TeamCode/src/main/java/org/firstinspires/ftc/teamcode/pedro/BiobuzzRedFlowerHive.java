@@ -93,7 +93,7 @@ public class BiobuzzRedFlowerHive extends OpMode {
     private Intake intake;
     private Transport transport;
     private Shooter shooter;
-    private DcMotorEx shooterTop;   // read only, for the averaged speed (null if missing)
+    private DcMotorEx flywheel;     // read only, for the averaged speed (null if missing)
     private TagCameraDm camera;
     private final HiveStateDm hive = new HiveStateDm();
     private final ShotDetectorDm detector = new ShotDetectorDm();
@@ -149,7 +149,7 @@ public class BiobuzzRedFlowerHive extends OpMode {
         intake = new Intake(hardwareMap);
         transport = new Transport(hardwareMap);
         shooter = new Shooter(hardwareMap);
-        shooterTop = hardwareMap.tryGet(DcMotorEx.class, Shooter.TOP_NAME);
+        flywheel = hardwareMap.tryGet(DcMotorEx.class, Shooter.MOTOR_NAME);
 
         ours = RED_ALLIANCE ? Alliance.RED : Alliance.BLUE;
         camera = new TagCameraDm(hardwareMap);
@@ -497,12 +497,12 @@ public class BiobuzzRedFlowerHive extends OpMode {
 
     /** Ticks over the last AVG_WINDOW_MS, as RPM (the hub's own reading moves in ~43 RPM steps). */
     private void averageRpm() {
-        if (shooterTop == null) {
+        if (flywheel == null) {
             avgRpm = Double.NaN;
             return;
         }
         long now = System.nanoTime();
-        long position = shooterTop.getCurrentPosition();
+        long position = flywheel.getCurrentPosition();
         ticks.addLast(new long[] {now, position});
         while (ticks.size() > 2 && now - ticks.peekFirst()[0] > AVG_WINDOW_MS * 1e6) {
             ticks.removeFirst();

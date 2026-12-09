@@ -13,29 +13,24 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.teamcode.lib.Dashboard;
 
 /**
- * Shooter: two flywheel motors ("shooterTop", "shooterBottom") geared together with same-size
- * gears, so they always turn at the same speed. An optional gate servo can hold balls back.
+ * Shooter: ONE flywheel motor, configured as "shooterBottom" (Control Hub motor port 3, encoder
+ * in encoder port 3). An optional gate servo can hold balls back.
  *
- * Both motors get the SAME power from one speed controller that reads shooterTop's encoder:
+ * One speed controller reads the motor's encoder and sets its power:
  *
  *   power = (KV * targetRPM + KS) * NOMINAL_VOLTS / battery  +  KP * (targetRPM - actualRPM)
+ *           +  KI * integral   (limited after each shot by ANTI_WINDUP)
  *
- * Same power means they can never fight over the speed. BOTTOM_REVERSED makes shooterBottom
- * push the gears the same way as shooterTop. Port Finder (raw power, one motor at a time)
- * showed shooterBottom spins the flywheels the opposite way to shooterTop, so it is reversed.
- * (An encoder-sign check was misleading here: the two encoder cables appear to be swapped.)
- * Each motor's ENCODER cable must be in the SAME port number as its power cable -- check that
- * by eye; with geared motors, turning the wheel by hand moves both encoders, so it can't tell.
- * NEVER change BOTTOM_REVERSED without re-checking: if it's wrong, the two motors fight through
- * the gears -- they stall, buzz and get hot, and can strip the gears or burn out.
+ * History: there used to be two motors ("shooterTop" + "shooterBottom") geared together. The
+ * robot has had only the one on shooterBottom since late November 2026; this class read only
+ * shooterTop's (empty) encoder, saw 0 RPM, pushed full power and stopped with ENCODER FAULT
+ * after 1.5 s. The second motor was removed from the code on 2026-12-09. The config name stays
+ * "shooterBottom" so the robot configuration doesn't have to change.
  *
- * BOTTOM_ENABLED = false leaves shooterBottom unpowered (it just turns along through the
- * gears) -- use that to check shooterTop's direction and RPM on its own first.
- *
- * shooterTop's ENCODER cable must be plugged in, in shooterTop's port. If the flywheel reads
- * ~0 RPM while being driven hard, or reads BACKWARDS (negative) while being driven forward,
- * the controller stops and shows ENCODER FAULT instead of pushing full power forever; turn the
- * flywheel off and on again after fixing it.
+ * The motor's ENCODER cable must be plugged in, in the same port number as its power cable. If
+ * the flywheel reads ~0 RPM while being driven hard, or reads BACKWARDS (negative) while being
+ * driven forward, the controller stops and shows ENCODER FAULT instead of pushing full power
+ * forever; turn the flywheel off and on again after fixing it.
  *
  * Tuning (Panels > Configurables > Shooter, flywheel spinning, no balls):
  *   1. KP = 0. Adjust KV until actual RPM is close to TARGET_RPM (raise KV if it's slow).
@@ -46,24 +41,44 @@ import org.firstinspires.ftc.teamcode.lib.Dashboard;
 public class Shooter implements Subsystem {
 
     public static boolean ENABLED = true;
-    public static String TOP_NAME = "shooterTop";
-    public static String BOTTOM_NAME = "shooterBottom";
-    /** Flip if the flywheels spin backwards (balls not shot out). Flip BOTH directions together. */
-    public static boolean TOP_REVERSED = false;
-    public static boolean BOTTOM_REVERSED = true;
-    /** false = only shooterTop is powered (for re-checking directions). Checked: both work together. */
-    public static boolean BOTTOM_ENABLED = true;
+    /** The flywheel motor's name in the robot configuration. */
+    public static String MOTOR_NAME = "shooterBottom";
+    /** Flip if the flywheel spins backwards (balls not shot out). */
+    public static boolean REVERSED = true;
     /** Encoder ticks per motor output revolution. goBILDA 5202/5203 bare (6000 RPM) = 28. */
     public static double TICKS_PER_REV = 28;
 
     // Live-editable in Panels.
     public static double TARGET_RPM = 2550;
-    /** Power per RPM at NOMINAL_VOLTS. ~1 / free speed: 6000 RPM motor -> about 0.00017. */
-    public static double KV = 0.00017;
+    /**
+     * Power per RPM at NOMINAL_VOLTS. Measured 2026-11-22 on this robot (one motor, shooterBottom,
+     * hood shaft collar loosened): 84% power at 11.73 V held 4243 RPM -> 0.00019. A free 6000 RPM
+     * motor would be about 0.00017; a KV creeping up means something is rubbing.
+     */
+    public static double KV = 0.00019;
     /** Extra power to overcome friction. */
     public static double KS = 0.02;
     /** Power per RPM of error -- how hard it pushes to catch up after a shot. */
     public static double KP = 0.0004;
+    /**
+     * Power per RPM-second of error: keeps adding power while the wheel stays slow, so a steady
+     * shortfall (friction, one motor instead of two) goes away. Without it the wheel settled
+     * ~100 RPM short. 0 = off.
+     */
+    public static double KI = 0.0003;
+    /** The integral term never adds or removes more than this much power. */
+    public static double MAX_I_POWER = 0.4;
+    /**
+     * Anti-windup. A shot drops the wheel a few hundred RPM; the integral builds during the dip,
+     * which helps it recover quickly, but would then make it overshoot (2026-12-05: up to +200 RPM
+     * for ~2 s). With this on, once the wheel is back up to the target the integral goes back to
+     * what it was before the shot. false = no limit.
+     */
+    public static boolean ANTI_WINDUP = true;
+    /** Further below the target than this counts as a dip: a ball went through. */
+    public static double DIP_RPM = 75;
+    /** The wheel must stay within DIP_RPM this long before its integral counts as "before the shot". */
+    public static double STEADY_MS = 300;
     public static double NOMINAL_VOLTS = 12.0;
     public static double MAX_POWER = 1.0;
     /** How close counts as "at speed". */
@@ -75,8 +90,7 @@ public class Shooter implements Subsystem {
     public static boolean GATE_REVERSED = true;
     public static double GATE_FEED_POWER = 1.0;
 
-    private final DcMotorEx top;      // null if missing
-    private final DcMotorEx bottom;   // null if missing
+    private final DcMotorEx motor;    // null if missing
     private final CRServo gate;       // null if missing or USE_GATE is false
     private final VoltageSensor battery;
     private final String status;
@@ -86,19 +100,23 @@ public class Shooter implements Subsystem {
     private boolean gateTestOpen = false;
 
     private double power = 0;
+    private double integral = 0;          // RPM-seconds of error
+    private double steadyIntegral = 0;    // the integral while the wheel was last steady
+    private boolean steadyKnown = false;
+    private boolean inDip = false;
+    private final ElapsedTime steadyTimer = new ElapsedTime();
+    private final ElapsedTime loopTimer = new ElapsedTime();
+    private double measuredRpm = 0;       // this loop's encoder reading
     private double volts = NOMINAL_VOLTS;
     private final ElapsedTime voltageTimer = new ElapsedTime();
     private final ElapsedTime stalledTimer = new ElapsedTime();
     private boolean encoderFault = false;
     private String faultReason = "";
-    private final boolean topReversedUsed = TOP_REVERSED;      // what INIT actually used
-    private final boolean bottomReversedUsed = BOTTOM_REVERSED;
+    private final boolean reversedUsed = REVERSED;   // what INIT actually used
 
     public Shooter(HardwareMap hardwareMap) {
-        top = ENABLED ? hardwareMap.tryGet(DcMotorEx.class, TOP_NAME) : null;
-        bottom = ENABLED ? hardwareMap.tryGet(DcMotorEx.class, BOTTOM_NAME) : null;
-        setUp(top, TOP_REVERSED);
-        setUp(bottom, BOTTOM_REVERSED);
+        motor = ENABLED ? hardwareMap.tryGet(DcMotorEx.class, MOTOR_NAME) : null;
+        setUp(motor, REVERSED);
 
         gate = ENABLED && USE_GATE ? hardwareMap.tryGet(CRServo.class, GATE_NAME) : null;
         if (gate != null) {
@@ -114,9 +132,8 @@ public class Shooter implements Subsystem {
 
         if (!ENABLED) {
             status = "disabled";
-        } else if (top == null || bottom == null || (USE_GATE && gate == null)) {
-            status = "MISSING" + (top == null ? " '" + TOP_NAME + "'" : "")
-                    + (bottom == null ? " '" + BOTTOM_NAME + "'" : "")
+        } else if (motor == null || (USE_GATE && gate == null)) {
+            status = "MISSING" + (motor == null ? " '" + MOTOR_NAME + "'" : "")
                     + (USE_GATE && gate == null ? " '" + GATE_NAME + "'" : "") + " in robot config";
         } else {
             status = "active" + (USE_GATE ? " (gate)" : " (fed by transport)");
@@ -137,6 +154,10 @@ public class Shooter implements Subsystem {
         if (spinning && !this.spinning) {
             encoderFault = false;   // turning it on again retries after a fault
             stalledTimer.reset();
+            integral = 0;
+            steadyKnown = false;
+            inDip = false;
+            steadyTimer.reset();
         }
         this.spinning = spinning;
     }
@@ -150,18 +171,28 @@ public class Shooter implements Subsystem {
         this.fireRequested = fire;
     }
 
-    /** Measured flywheel speed (shooterTop's encoder), or 0 if it's missing. */
+    /** Measured flywheel speed as of the last update(). */
     public double getRPM() {
-        return top == null ? 0 : top.getVelocity() * 60.0 / TICKS_PER_REV;
+        return measuredRpm;
     }
 
-    /** shooterBottom's encoder, if its cable is plugged in -- should match getRPM(). */
-    public double getBottomRPM() {
-        return bottom == null ? 0 : bottom.getVelocity() * 60.0 / TICKS_PER_REV;
+    private boolean noWheel() {
+        return motor == null;
+    }
+
+    private double readRpm() {
+        if (motor == null) {
+            return 0;
+        }
+        try {
+            return motor.getVelocity() * 60.0 / TICKS_PER_REV;
+        } catch (RuntimeException error) {
+            return 0;
+        }
     }
 
     public boolean atSpeed() {
-        if (top == null) {
+        if (noWheel()) {
             return spinning;   // no wheel to measure: pretend, so the controls stay testable
         }
         return spinning && !encoderFault && Math.abs(getRPM() - TARGET_RPM) < RPM_TOLERANCE;
@@ -188,19 +219,35 @@ public class Shooter implements Subsystem {
             voltageTimer.reset();
         }
 
-        double rpm = getRPM();
-        if (!spinning || TARGET_RPM <= 0 || top == null || encoderFault) {
+        measuredRpm = readRpm();
+        double rpm = measuredRpm;
+        double dt = Math.min(loopTimer.seconds(), 0.1);
+        loopTimer.reset();
+        if (!spinning || TARGET_RPM <= 0 || noWheel() || encoderFault) {
             power = 0;
+            integral = 0;
+            steadyKnown = false;
+            inDip = false;
         } else {
             double feedforward = (KV * TARGET_RPM + KS) * NOMINAL_VOLTS / volts;
-            power = Range.clip(feedforward + KP * (TARGET_RPM - rpm), 0, MAX_POWER);
+            double error = TARGET_RPM - rpm;
+            limitWindup(error);
+            double unclipped = feedforward + KP * error + KI * integral;
+            // Integrate only while it can help: not while the power is already flat out in the
+            // direction the error wants (that would wind up and overshoot later).
+            boolean saturated = (unclipped >= MAX_POWER && error > 0) || (unclipped <= 0 && error < 0);
+            if (!saturated && KI > 0) {
+                integral += error * dt;
+                integral = Range.clip(integral, -MAX_I_POWER / KI, MAX_I_POWER / KI);
+            }
+            power = Range.clip(feedforward + KP * error + KI * integral, 0, MAX_POWER);
 
             // Driven forward but reading backwards: wrong encoder cable/direction. Stop at once,
             // or the controller would push harder and harder to "catch up".
             if (rpm < -100) {
                 encoderFault = true;
-                faultReason = "'" + TOP_NAME + "' reads BACKWARDS (" + Math.round(rpm)
-                        + " RPM) -- encoder cable in the wrong port, or swapped with " + BOTTOM_NAME;
+                faultReason = "'" + MOTOR_NAME + "' reads BACKWARDS (" + Math.round(rpm)
+                        + " RPM) -- flip REVERSED, or the encoder cable is in the wrong port";
                 power = 0;
             }
             // Driven hard but not turning: the encoder cable is probably out. Stop, don't run away.
@@ -208,19 +255,41 @@ public class Shooter implements Subsystem {
                 stalledTimer.reset();
             } else if (stalledTimer.seconds() > 1.5) {
                 encoderFault = true;
-                faultReason = "'" + TOP_NAME + "' reads ~0 RPM -- check its encoder cable";
+                faultReason = "'" + MOTOR_NAME + "' reads " + Math.round(rpm)
+                        + " RPM at power " + Math.round(power * 100) / 100.0
+                        + " -- check the motor and its encoder cable";
                 power = 0;
             }
         }
 
-        if (top != null) {
-            top.setPower(power);
-        }
-        if (bottom != null) {
-            bottom.setPower(BOTTOM_ENABLED ? power : 0);
+        if (motor != null) {
+            motor.setPower(power);
         }
         if (gate != null) {
             gate.setPower(isGateOpen() ? GATE_FEED_POWER : 0);
+        }
+    }
+
+    /**
+     * Anti-windup (see ANTI_WINDUP): remember the integral while the wheel is steady; when a dip
+     * has climbed back to the target, take back whatever the integral gained during the dip.
+     */
+    private void limitWindup(double error) {
+        if (Math.abs(error) >= DIP_RPM) {
+            steadyTimer.reset();
+        }
+        if (error > DIP_RPM) {
+            inDip = true;
+        } else if (inDip) {
+            if (error <= 0) {   // back up to the target
+                inDip = false;
+                if (ANTI_WINDUP && steadyKnown && integral > steadyIntegral) {
+                    integral = steadyIntegral;
+                }
+            }
+        } else if (steadyTimer.milliseconds() > STEADY_MS) {
+            steadyIntegral = integral;
+            steadyKnown = true;
         }
     }
 
@@ -231,11 +300,11 @@ public class Shooter implements Subsystem {
         if (encoderFault) {
             dashboard.addData("ENCODER FAULT", faultReason + "; flywheel stopped. Fix, then turn it off and on");
         }
-        dashboard.addData("RPM (actual / target)", Math.round(getRPM()) + " / " + Math.round(TARGET_RPM));
-        dashboard.addData("Bottom encoder RPM", Math.round(getBottomRPM()) + "  (0 = cable not plugged in)");
-        dashboard.addData("Power / battery", Math.round(power * 100) / 100.0 + " / " + Math.round(volts * 10) / 10.0 + " V");
-        dashboard.addData("Bottom motor", BOTTOM_ENABLED ? "powered" : "OFF (BOTTOM_ENABLED = false)");
-        dashboard.addData("TOP / BOTTOM_REVERSED (used at INIT)", topReversedUsed + " / " + bottomReversedUsed);
+        dashboard.addData("RPM (actual / target)", Math.round(measuredRpm) + " / " + Math.round(TARGET_RPM)
+                + "  (" + MOTOR_NAME + ")");
+        dashboard.addData("Power / battery", Math.round(power * 100) / 100.0 + " / " + Math.round(volts * 10) / 10.0 + " V"
+                + (KI > 0 ? "  (integral " + Math.round(KI * integral * 100) / 100.0 + ")" : ""));
+        dashboard.addData("REVERSED (used at INIT)", reversedUsed);
         dashboard.addData("Ready to fire", atSpeed());
         if (USE_GATE) {
             dashboard.addData("Gate", gate == null ? "--" : isGateOpen() ? "FEEDING" : "STOPPED");

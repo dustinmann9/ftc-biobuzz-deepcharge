@@ -124,7 +124,7 @@ def report_shooter(rows, dip_rpm, tolerance_rpm):
     section("Shooter")
     faults = [r for r in rows if flag(r.get("shooter_encoder_fault"))]
     if faults:
-        print(f"    ENCODER FAULT at {seconds(faults[0]):.2f} s -- the flywheel stopped itself; check shooterTop's encoder cable")
+        print(f"    ENCODER FAULT at {seconds(faults[0]):.2f} s -- the flywheel stopped itself; check shooterBottom's encoder cable")
 
     # Spin-up: spinning switches on -> first reading within tolerance of target.
     was_spinning = False
