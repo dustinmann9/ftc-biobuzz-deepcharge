@@ -22,8 +22,9 @@ import org.firstinspires.ftc.teamcode.subsystems.Transport;
  *   right bumper (hold)  spin the shooter gate (CR servo), only if Shooter.USE_GATE is true
  *   left bumper (hold)   flower gate to ROTATED_POSITION (down); let go = HOME_POSITION (up)
  *
- * Shooter: one motor (Shooter.MOTOR_NAME). Check the flywheel spins the shooting way and the
- * actual RPM follows the target; if it spins backwards, flip Shooter.REVERSED.
+ * Shooter: one motor, shooterBottom. Check the flywheel spins the shooting way (else flip
+ * Shooter.REVERSED) and that actual RPM follows the target ("NO ENCODER READING" = check its
+ * encoder cable).
  *
  * Anything showing MISSING has a name that doesn't match the robot config. The INIT screen
  * also lists every name in the active config by type, so you can compare them directly.
