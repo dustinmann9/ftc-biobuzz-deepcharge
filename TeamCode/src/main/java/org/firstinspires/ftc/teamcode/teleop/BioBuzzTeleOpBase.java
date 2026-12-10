@@ -34,7 +34,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Transport;
  *   right bumper      toggle intake + transportLeft (press on / press off): balls come in
  *                     and wait, since transportRight stays still
  *   left bumper       hold: intake + transportLeft + transportRight all backwards (unjam)
- *   D-pad Up          start shooter flywheel (both motors)
+ *   D-pad Up          start shooter flywheel (one motor, shooterBottom)
  *   D-pad Down        stop shooter flywheel
  *   X (hold)          shoot: turns the flywheel on (it stays on until D-pad Down) and runs
  *                     transportRight into it; also switches intake + transportLeft on if they
