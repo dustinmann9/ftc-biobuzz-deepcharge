@@ -19,6 +19,16 @@ public class DriverSettingsDm {
      * the driver's stick, so a drifting or forgotten browser controller takes over the robot.
      */
     public static boolean ALLOW_BROWSER_GAMEPAD = false;
-    /** Operator D-pad Right/Left moves the hood this many degrees per press. */
+    /** Operator D-pad Up/Down moves the hood this many degrees per press (on top of the shot table). */
     public static double HOOD_STEP_DEG = 1.0;
+    /** Operator D-pad Right/Left changes the flywheel by this many RPM per press (on top of the shot table). */
+    public static double RPM_STEP = 25;
+    /** The operator's corrections can't take the flywheel outside this range. */
+    public static double MIN_RPM = 1000;
+    public static double MAX_RPM = 4000;
+    /**
+     * The hood re-aims when its target moves at least this far, degrees; the shot light also
+     * needs the hood within this of its target. Smaller than HOOD_STEP_DEG.
+     */
+    public static double HOOD_FOLLOW_DEG = 0.5;
 }

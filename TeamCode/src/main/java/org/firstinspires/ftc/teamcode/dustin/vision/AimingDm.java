@@ -27,6 +27,7 @@ import java.util.List;
  *   turnPower()           L1: turn power that points the front at the target (null = no target,
  *                         let the driver turn)
  *   driveToShotPowers()   R1: powers that drive to the shooting spot
+ *   trimRpm/Hood(), resetTrim()   the operator's corrections, added on top of the shot table
  *
  * No camera (unplugged, or TagCameraDm.ENABLED off): no target, so L1/R1 do nothing and the
  * driver drives as usual; everything is still recorded.
@@ -53,7 +54,14 @@ public class AimingDm {
     private boolean goodShot;
     private boolean seesTags;       // the target CELL's tags are in view this loop
     private boolean readyToShoot;   // GREEN: tags seen, in range and aimed, flywheel and hood ready
-    private boolean atRpm;          // flywheel on and at the speed ShotTableDm wants for this distance
+    private boolean atRpm;          // flywheel on and at targetRpm() (table + operator trim)
+    /**
+     * The operator's corrections, added on top of the shot table wherever the robot is: the table
+     * gives the speed and angle for this distance, the trim fixes what the table gets wrong (or,
+     * while it's a stub, is the whole adjustment). Kept until resetTrim() or the end of the OpMode.
+     */
+    private double rpmTrim;
+    private double hoodTrimDeg;
     private final List<String> events = new ArrayList<>();
 
     public AimingDm(HardwareMap hardwareMap) {
@@ -192,9 +200,52 @@ public class AimingDm {
         return goodShot;
     }
 
-    /** The flywheel speed ShotTableDm wants from where the robot is now (a stub: one speed). */
+    /** The flywheel speed to use from where the robot is now: the shot table's, plus the operator's trim. */
     public double targetRpm(DriveTrainDm drive) {
-        return shotTable.targetRpm(distanceIn(drive));
+        return shotTable.targetRpm(distanceIn(drive)) + rpmTrim;
+    }
+
+    /** The hood angle to use from where the robot is now: the shot table's, plus the operator's trim. */
+    public double targetHoodDeg(DriveTrainDm drive) {
+        return shotTable.hoodAngleDeg(distanceIn(drive)) + hoodTrimDeg;
+    }
+
+    /**
+     * Operator: flywheel faster (+) or slower (-) than the table, from here on. The speed it gives
+     * stays within minRpm..maxRpm.
+     */
+    public void trimRpm(double deltaRpm, DriveTrainDm drive, double minRpm, double maxRpm) {
+        double table = shotTable.targetRpm(distanceIn(drive));
+        double target = Math.max(minRpm, Math.min(maxRpm, table + rpmTrim + deltaRpm));
+        rpmTrim = target - table;
+        events.add(String.format("rpm trim %+.0f (target %.0f)", rpmTrim, target));
+    }
+
+    /**
+     * Operator: hood higher (+) or lower (-) than the table, from here on. The angle it gives
+     * stays within the hood's end stops (minDeg..maxDeg), so pressing past a stop does nothing
+     * instead of building up trim the hood can't follow.
+     */
+    public void trimHood(double deltaDeg, DriveTrainDm drive, double minDeg, double maxDeg) {
+        double table = shotTable.hoodAngleDeg(distanceIn(drive));
+        double target = Math.max(minDeg, Math.min(maxDeg, table + hoodTrimDeg + deltaDeg));
+        hoodTrimDeg = target - table;
+        events.add(String.format("hood trim %+.1f deg (target %.1f)", hoodTrimDeg, target));
+    }
+
+    /** Operator: back to the table's speed and angle. */
+    public void resetTrim() {
+        rpmTrim = 0;
+        hoodTrimDeg = 0;
+        events.add("trim reset");
+    }
+
+    public double rpmTrim() {
+        return rpmTrim;
+    }
+
+    public double hoodTrimDeg() {
+        return hoodTrimDeg;
     }
 
     /** The shot light is GREEN: tags in view, in range and aimed, flywheel at speed, hood there. */
@@ -216,14 +267,15 @@ public class AimingDm {
      *
      * @param flywheelOn  the flywheel is spinning
      * @param avgRpm      its averaged speed (ShooterDm.getAvgRPM())
-     * @param hoodReady   hood has reached its commanded angle (true if there is no hood)
+     * @param hoodReady   hood has reached targetHoodDeg() (true if there is no hood)
      */
     public void updateLights(DriveTrainDm drive, DashboardDm dashboard, boolean flywheelOn, double avgRpm,
                              boolean hoodReady) {
         Cell up = hive.up(alliance);
         boolean target = tracker.hasTarget();
         goodShot = shotWindow.good(tracker, drive.pose(), shotTable);
-        atRpm = flywheelOn && shotTable.isAtRpm(avgRpm, distanceIn(drive));
+        // The table judges "at speed" for its own number; the trim shifts both sides equally.
+        atRpm = flywheelOn && shotTable.isAtRpm(avgRpm - rpmTrim, distanceIn(drive));
         boolean flywheelReady = atRpm;
         AprilTagClusterDetection cluster = camera.working() ? camera.cluster(cell) : null;
         seesTags = cluster != null && cluster.ftcPose != null;
@@ -240,10 +292,12 @@ public class AimingDm {
                 + (override != null ? " (OVERRIDE)" : ""));
         dashboard.addLine("SHOT: " + (readyToShoot ? "READY" : !seesTags ? "can't see the tags"
                 : !goodShot ? shotWindow.why()
-                : !flywheelReady ? (flywheelOn ? "flywheel not at " + Math.round(shotTable.targetRpm(distanceIn(drive)))
+                : !flywheelReady ? (flywheelOn ? "flywheel not at " + Math.round(targetRpm(drive))
                         + " RPM" : "flywheel off")
-                : "hood still moving")
+                : "hood not at its angle yet")
                 + (camera.working() ? "" : "   [CAMERA DOWN]"));
+        dashboard.addLine(String.format("SET: %.0f RPM (%+.0f)   hood %.0f deg (%+.0f)%s", targetRpm(drive), rpmTrim,
+                targetHoodDeg(drive), hoodTrimDeg, rpmTrim == 0 && hoodTrimDeg == 0 ? "" : "   Circle = reset"));
     }
 
     /** All the vision sections of the dashboard. */
@@ -295,6 +349,10 @@ public class AimingDm {
         recorder.put("at_table_rpm", atRpm);
         recorder.put("table_rpm", shotTable.targetRpm(distanceIn(drive)));
         recorder.put("table_hood_deg", shotTable.hoodAngleDeg(distanceIn(drive)));
+        recorder.put("rpm_trim", rpmTrim);
+        recorder.put("hood_trim_deg", hoodTrimDeg);
+        recorder.put("target_rpm", targetRpm(drive));
+        recorder.put("target_hood_deg", targetHoodDeg(drive));
         recorder.put("shot_why", shotWindow.why());
         tracker.record(recorder, drive.pose());
 

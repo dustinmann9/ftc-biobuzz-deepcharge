@@ -12,8 +12,11 @@ import org.firstinspires.ftc.teamcode.dustin.subsystems.ShooterDm;
  * at about 42 degrees and the flywheel at 2275 RPM; the distance wasn't measured. So for now:
  *   isInRange()     true wherever the target's distance is known (any distance, any angle)
  *   targetRpm()     STUB_RPM at every distance
- *   hoodAngleDeg()  STUB_HOOD_DEG at every distance (not used to move the hood yet)
+ *   hoodAngleDeg()  STUB_HOOD_DEG at every distance
  *   isAtRpm()       the averaged flywheel speed is within ShooterDm.RPM_TOLERANCE of targetRpm()
+ *
+ * The TeleOp adds the operator's corrections on top (AimingDm.trimRpm/trimHood), so a table
+ * that's a little off, or this stub, can still be shot with.
  *
  * TO DO once the measured shots are in (distance, angle around the cell -> RPM and hood angle
  * that went in): replace the bodies marked STUB below with the real table. Keep the method
