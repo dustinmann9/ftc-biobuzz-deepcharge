@@ -66,15 +66,22 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  *   right bumper      toggle intake + transportLeft (press on / press off): balls come in
  *                     and wait, since transportRight stays still
  *   left bumper       hold: intake + transportLeft + transportRight all backwards (unjam)
- *   D-pad Up          start shooter flywheel (speed from vision/ShotTableDm)
- *   D-pad Down        stop shooter flywheel
- *   X (hold)          shoot: turns the flywheel on (it stays on until D-pad Down) and runs
+ *   Cross             flywheel on / off (press on, press off; not off while Square is held)
+ *   Square (hold)     shoot: turns the flywheel on (it stays on until Cross) and runs
  *                     transportRight into it; also switches intake + transportLeft on if they
  *                     were off (they stay on until right bumper). No speed check -- wait for
  *                     "Ready to fire" before holding X for the best first shot.
- *   Y (hold)          flower gate down (FlowerGate.ROTATED_POSITION); let go = up
- *   D-pad Right/Left  hood up / down HOOD_STEP_DEG, hold to repeat (subsystems/HoodDm). The
- *                     first press after PLAY moves the hood to HoodDm.START_ANGLE_DEG.
+ *   Triangle (hold)   flower gate down (FlowerGate.ROTATED_POSITION); let go = up
+ *   D-pad Right/Left  flywheel +/- RPM_STEP (25 RPM) on top of the shot table
+ *   D-pad Up/Down     hood +/- HOOD_STEP_DEG (1 deg) on top of the shot table, hold to repeat
+ *   Circle            both corrections back to zero (the shot table's own speed and angle)
+ *
+ * Flywheel speed and hood angle = vision/ShotTableDm for the current distance + the operator's
+ * correction (AimingDm.trimRpm/trimHood). The correction is an offset, so it stays when the
+ * driver moves to another spot: the table changes with distance (from the camera and odometry,
+ * every loop), the operator's correction rides on top. While the table is a stub (one speed and
+ * angle everywhere) the corrections are simply the speed and angle. The driver's screen shows
+ * both on the SET line. The hood goes to its angle at PLAY and follows it from then on.
  *
  * Brake/coast is START_IN_BRAKE_MODE in Panels (DirectMecanumDrive).
  *
@@ -129,12 +136,14 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
 
     private final ButtonDm intakeOn       = buttons.toggle(() -> operator.right_bumper);
     private final ButtonDm eject          = buttons.add(() -> operator.left_bumper);
-    private final ButtonDm shooterStart   = buttons.add(() -> operator.dpad_up);
-    private final ButtonDm shooterStop    = buttons.add(() -> operator.dpad_down);
-    private final ButtonDm shoot          = buttons.add(() -> operator.x);
-    private final ButtonDm flower         = buttons.add(() -> operator.y);
-    private final ButtonDm hoodUp         = buttons.add(() -> operator.dpad_right);
-    private final ButtonDm hoodDown       = buttons.add(() -> operator.dpad_left);
+    private final ButtonDm flywheelToggle = buttons.add(() -> operator.a);            // Cross
+    private final ButtonDm resetTrim      = buttons.add(() -> operator.b);            // Circle
+    private final ButtonDm shoot          = buttons.add(() -> operator.x);            // Square
+    private final ButtonDm flower         = buttons.add(() -> operator.y);            // Triangle
+    private final ButtonDm rpmUp          = buttons.add(() -> operator.dpad_right);
+    private final ButtonDm rpmDown        = buttons.add(() -> operator.dpad_left);
+    private final ButtonDm hoodUp         = buttons.add(() -> operator.dpad_up);
+    private final ButtonDm hoodDown       = buttons.add(() -> operator.dpad_down);
 
     @Override
     public void runOpMode() {
@@ -317,15 +326,29 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         drive.drive(cmdForward, cmdLeft, cmdTurn);
     }
 
-    /** For the shot light: the hood has reached its angle. No hood (missing) = nothing to wait for. */
+    /** For the shot light: the hood has reached its target angle. No hood (missing) = nothing to wait for. */
     private boolean hoodReady() {
-        return !hood.present() || (hood.started() && hood.settled());
+        return !hood.present() || (hood.started() && hood.settled()
+                && Math.abs(hood.angleDeg() - hoodTargetDeg()) < DriverSettingsDm.HOOD_FOLLOW_DEG);
+    }
+
+    /** The hood angle to go to: table + operator correction, inside the hood's end stops. */
+    private double hoodTargetDeg() {
+        return Math.max(hoodMinDeg(), Math.min(hoodMaxDeg(), aiming.targetHoodDeg(drive)));
+    }
+
+    private static double hoodMinDeg() {
+        return Math.min(HoodDm.angleFor(HoodDm.MIN_POS), HoodDm.angleFor(HoodDm.MAX_POS));
+    }
+
+    private static double hoodMaxDeg() {
+        return Math.max(HoodDm.angleFor(HoodDm.MIN_POS), HoodDm.angleFor(HoodDm.MAX_POS));
     }
 
     private void updateMechanisms() {
         // Ejecting wins over the toggle and lasts only while held. The toggle is left alone,
         // so letting go puts the intake back to what it was doing.
-        // X shoots: flywheel on, and intake + transportLeft switched on if they were off (both
+        // Square shoots: flywheel on, and intake + transportLeft switched on if they were off (both
         // stay on afterwards). Done before the toggle is read below, so it counts this loop.
         if (shoot.down()) {
             shooter.setSpinning(true);
@@ -340,32 +363,51 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         } else {
             intake.setState(intakeOn.isOn() ? IntakeDm.State.INTAKE : IntakeDm.State.OFF);
             // transportLeft carries balls in with the intake; transportRight only feeds the
-            // flywheel, while X is held.
+            // flywheel, while Square is held.
             transport.setSides(intakeOn.isOn() ? TransportDm.State.FEED : TransportDm.State.OFF,
                     shoot.down() ? TransportDm.State.FEED : TransportDm.State.OFF);
         }
 
-        if (shooterStart.pressed()) {
-            shooter.setSpinning(true);
-        } else if (shooterStop.pressed() && !shoot.down()) {
-            shooter.setSpinning(false);
+        if (flywheelToggle.pressed()) {
+            if (!shooter.isSpinning()) {
+                shooter.setSpinning(true);
+            } else if (!shoot.down()) {
+                shooter.setSpinning(false);
+            }
         }
-        // Held X spins the gate whatever the flywheel speed (the driver's choice).
+        // Held Square spins the gate whatever the flywheel speed (the driver's choice).
         shooter.setGateTestOpen(shoot.down());
         flowerGate.setRotating(flower.down());
 
         guard.run("intake", () -> intake.update());
         guard.run("transport", () -> transport.update());
-        // Flywheel speed from the shot table (vision/ShotTableDm; a stub: one speed everywhere).
-        ShooterDm.TARGET_RPM = aiming.targetRpm(drive);
-        guard.run("shooter", () -> shooter.update());
-        guard.run("flowerGate", () -> flowerGate.update());
+        // Operator corrections, on top of the shot table (see the class comment).
+        if (resetTrim.pressed()) {
+            aiming.resetTrim();
+        }
+        if (rpmUp.pressed()) {
+            aiming.trimRpm(DriverSettingsDm.RPM_STEP, drive, DriverSettingsDm.MIN_RPM, DriverSettingsDm.MAX_RPM);
+        } else if (rpmDown.pressed()) {
+            aiming.trimRpm(-DriverSettingsDm.RPM_STEP, drive, DriverSettingsDm.MIN_RPM, DriverSettingsDm.MAX_RPM);
+        }
         boolean hoodStepUp = hoodUp.repeated(HoodDm.HOLD_REPEAT_MS);
         boolean hoodStepDown = !hoodStepUp && hoodDown.repeated(HoodDm.HOLD_REPEAT_MS);
         if (hoodStepUp) {
-            hood.nudge(DriverSettingsDm.HOOD_STEP_DEG);
+            aiming.trimHood(DriverSettingsDm.HOOD_STEP_DEG, drive, hoodMinDeg(), hoodMaxDeg());
         } else if (hoodStepDown) {
-            hood.nudge(-DriverSettingsDm.HOOD_STEP_DEG);
+            aiming.trimHood(-DriverSettingsDm.HOOD_STEP_DEG, drive, hoodMinDeg(), hoodMaxDeg());
+        }
+
+        ShooterDm.TARGET_RPM = aiming.targetRpm(drive);
+        guard.run("shooter", () -> shooter.update());
+        guard.run("flowerGate", () -> flowerGate.update());
+        // The hood follows its target. Small changes (a real table's distance wobbling) are
+        // ignored, so the hood doesn't twitch and the light doesn't flicker; operator steps are
+        // bigger than that and always go through.
+        double hoodTarget = hoodTargetDeg();
+        if (!hood.started() || hoodStepUp || hoodStepDown || resetTrim.pressed()
+                || Math.abs(hood.angleDeg() - hoodTarget) >= DriverSettingsDm.HOOD_FOLLOW_DEG) {
+            hood.goToPosition(HoodDm.positionFor(hoodTarget));
         }
         guard.run("hood", () -> hood.update());
     }
@@ -444,8 +486,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             eventIf(intakeOn.pressed(), intakeOn.isOn() ? "intake on" : "intake off");
             eventIf(eject.pressed(), "eject start");
             eventIf(eject.released(), "eject end");
-            eventIf(shooterStart.pressed(), "flywheel start");
-            eventIf(shooterStop.pressed(), "flywheel stop");
+            eventIf(flywheelToggle.pressed(), shooter.isSpinning() ? "flywheel on" : "flywheel off");
             eventIf(shoot.pressed(), "shoot start");
             eventIf(shoot.released(), "shoot end");
             eventIf(lockPosition.pressed(), "lock");
@@ -461,8 +502,8 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             wasAtShot = atShot;
             eventIf(flower.pressed(), "flower gate down");
             eventIf(flower.released(), "flower gate up");
-            eventIf(hoodUp.pressed() || hoodDown.pressed(), String.format("hood %.1f deg (servo %.3f)",
-                    hood.angleDeg(), hood.position()));
+            eventIf(hoodUp.pressed() || hoodDown.pressed() || resetTrim.pressed(),
+                    String.format("hood %.1f deg (servo %.3f)", hood.angleDeg(), hood.position()));
         }
         recorder.endLoop();
     }

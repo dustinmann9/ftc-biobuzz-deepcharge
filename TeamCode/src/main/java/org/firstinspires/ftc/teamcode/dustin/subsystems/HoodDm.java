@@ -40,6 +40,8 @@ import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
  * the hood to START_ANGLE_DEG, and each press after that steps from there. The servo reports no
  * position, so the code can't start "from where the hood is"; waiting for a press means INIT and
  * PLAY never drive it anywhere on their own (for instance past a natural stop not yet found).
+ * (The match TeleOp doesn't nudge: from PLAY it sends the hood to the shot table's angle plus
+ * the operator's correction, with goToPosition().)
  * Hold the button to repeat, every HOLD_REPEAT_MS. Missing servo: nothing moves; angles still
  * work as numbers, so the shooting test can still record a hand-set angle.
  */
