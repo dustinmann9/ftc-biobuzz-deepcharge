@@ -343,10 +343,12 @@ public class ShootingTestDm extends LinearOpMode {
             shooter.setSpinning(!shooter.isSpinning());
             recorder.event(shooter.isSpinning() ? "flywheel on" : "flywheel off");
         }
+        // Held Square feeds only while the flywheel is at speed (ShooterDm.readyToFeed()).
+        boolean feeding = feed.down() && shooter.readyToFeed();
         intake.setState(intakeOn.isOn() ? IntakeDm.State.INTAKE : IntakeDm.State.OFF);
         transport.setSides(intakeOn.isOn() ? TransportDm.State.FEED : TransportDm.State.OFF,
-                feed.down() ? TransportDm.State.FEED : TransportDm.State.OFF);
-        shooter.setGateTestOpen(feed.down());
+                feeding ? TransportDm.State.FEED : TransportDm.State.OFF);
+        shooter.setGateTestOpen(feeding);
         guard.run("intake", intake::update);
         guard.run("transport", transport::update);
         guard.run("shooter", shooter::update);

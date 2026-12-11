@@ -69,8 +69,9 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  *   Cross             flywheel on / off (press on, press off; not off while Square is held)
  *   Square (hold)     shoot: turns the flywheel on (it stays on until Cross) and runs
  *                     transportRight into it; also switches intake + transportLeft on if they
- *                     were off (they stay on until right bumper). No speed check -- wait for
- *                     "Ready to fire" before holding X for the best first shot.
+ *                     were off (they stay on until right bumper). transportRight runs only
+ *                     while the flywheel is at speed (ShooterDm.readyToFeed()): holding Square
+ *                     shoots one ball, waits for the wheel to recover, shoots the next.
  *   Triangle (hold)   flower gate down (FlowerGate.ROTATED_POSITION); let go = up
  *   D-pad Right/Left  flywheel +/- RPM_STEP (25 RPM) on top of the shot table
  *   D-pad Up/Down     hood +/- HOOD_STEP_DEG (1 deg) on top of the shot table, hold to repeat
@@ -355,6 +356,10 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             intakeOn.setOn(true);
         }
 
+        // Held Square feeds only while the flywheel is at speed (ShooterDm.readyToFeed()): after
+        // each ball the feed waits for the wheel to recover, even with Square still held.
+        boolean feeding = shoot.down() && shooter.readyToFeed();
+
         if (eject.down()) {
             // Unjam wins and lasts only while held; the toggle is left alone, so letting go
             // puts things back to what they were doing.
@@ -363,9 +368,9 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         } else {
             intake.setState(intakeOn.isOn() ? IntakeDm.State.INTAKE : IntakeDm.State.OFF);
             // transportLeft carries balls in with the intake; transportRight only feeds the
-            // flywheel, while Square is held.
+            // flywheel, while Square is held and the flywheel is at speed.
             transport.setSides(intakeOn.isOn() ? TransportDm.State.FEED : TransportDm.State.OFF,
-                    shoot.down() ? TransportDm.State.FEED : TransportDm.State.OFF);
+                    feeding ? TransportDm.State.FEED : TransportDm.State.OFF);
         }
 
         if (flywheelToggle.pressed()) {
@@ -375,8 +380,8 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
                 shooter.setSpinning(false);
             }
         }
-        // Held Square spins the gate whatever the flywheel speed (the driver's choice).
-        shooter.setGateTestOpen(shoot.down());
+        // Held Square opens the gate (if fitted) only while the flywheel is at speed.
+        shooter.setGateTestOpen(feeding);
         flowerGate.setRotating(flower.down());
 
         guard.run("intake", () -> intake.update());

@@ -230,12 +230,19 @@ Plan: two shooters, physically separate, each with its own motors and transport/
       50-120 RPM slow, because recovery uses at most ~0.67 power, then overshoots ~+130 RPM
       (integral wind-up). Fix: recovery boost (full power when > ~100 RPM low) + freeze the
       integral during dips. Robot data backed up to ~/Documents/DeepCharge/robot-backups/2026-12-03.
-- [ ] **Shot table (vision/ShotTableDm) is a STUB.** `isInRange()` is true at any known distance;
-      `targetRpm()` / `hoodAngleDeg()` return one shot's numbers everywhere: 2275 RPM, hood ~42 deg
-      (2026-12-09 preliminary test, far, dead on; distance not measured). The TeleOp's flywheel
-      and SHOT light (`shotLight`: red no tags / yellow not ready / green ready) use it. Thursday
-      club session: capture distance, angle around the cell, RPM and hood per good shot, then
-      replace the STUB bodies with the real table (keep the signatures).
+- [ ] **Shot table (vision/ShotTableDm) has 6 shots** from the 2026-12-10 Shooting Test
+      (recordings/2026-12-10): 33.6-38 in at 51 deg / 2220-2250 RPM, 45 in at 52 deg / 2300,
+      64.9 in at 60 deg / 2200. Interpolated by distance; in range = 30.6-67.9 in. Gaps: nothing
+      under 33 in or between 45 and 65 in; all from straight on, so `offStraightDeg` is unused.
+      A 22 in group (60 deg / 2245, shots 86-105) went unsaved: check the video before adding it.
+- [ ] **Camera loses the cell's tags while the robot sits still** (2026-12-10 Shooting Test):
+      target seen 87% of loops; 8 gaps of 4-24 s, two of them under a save (shots 36, 162).
+      Streaming was fine throughout (16-23 fps, no errors). In most gaps no tag at all was found;
+      at the audience cell usually only 1-2 of its 4 tags were found even when seen. Exposure is
+      on auto (`TagCameraDm.MANUAL_EXPOSURE = false`). Try manual exposure, check the tags for
+      glare/damage, and look for people or balls blocking the view in the video.
+      Separately, the first run after the install never streamed: USB `set_interface_alt_setting`
+      failed (UVC_ERROR_IO) through both restarts; INIT again fixed it.
 - [ ] **Club session 2026-12-05** (Shooting Test, 233 balls, aiming at RED AUDIENCE by hand; no
       shooting gate: the transport sat higher and the gate was too shallow for a ball; hood gear
       unmeshed after raising its axle, so the angle was set by hand and the logged hood/angle

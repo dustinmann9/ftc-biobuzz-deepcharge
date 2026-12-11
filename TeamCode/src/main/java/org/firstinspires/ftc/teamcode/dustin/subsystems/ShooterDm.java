@@ -96,6 +96,21 @@ public class ShooterDm implements SubsystemDm {
      */
     public static double AVG_WINDOW_MS = 250;
 
+    /**
+     * Feed only while the flywheel is at speed: holding the shoot button runs the feed
+     * (transportRight, and the gate if fitted) only while readyToFeed(), so a ball never goes
+     * into a wheel that hasn't recovered from the last one. false = the button feeds at any
+     * speed (the old behaviour). 2026-12-10: balls fed within 1 s of the last one hit a wheel
+     * 28-75 RPM slow on average (worst 133); balls 1.5 s or more apart were on target.
+     */
+    public static boolean FEED_ONLY_AT_SPEED = true;
+    /**
+     * How close the averaged speed must be to the target to feed, RPM, either way: too fast
+     * (the overshoot after a recovery) misses too. Looser than RPM_TOLERANCE, which is for the
+     * SHOT light.
+     */
+    public static double FEED_RPM_TOLERANCE = 30;
+
     /** false = no gate fitted (the transport alone feeds the wheels). */
     public static boolean USE_GATE = false;
     public static String GATE_NAME = "shooterGate";
@@ -285,6 +300,24 @@ public class ShooterDm implements SubsystemDm {
         return spinning && !encoderFault && Math.abs(avgRpm - TARGET_RPM) < RPM_TOLERANCE;
     }
 
+    /**
+     * May a ball go into the wheel now? The averaged speed within FEED_RPM_TOLERANCE of the target,
+     * and the fast reading not in a dip. The averaged speed trails by ~125 ms, so without the
+     * second check the next ball would follow straight into the dip the last one just made.
+     * Always true when FEED_ONLY_AT_SPEED is false; with no wheel to measure, true while spinning.
+     */
+    public boolean readyToFeed() {
+        if (!FEED_ONLY_AT_SPEED) {
+            return true;
+        }
+        if (noWheel()) {
+            return spinning;
+        }
+        return spinning && !encoderFault && TARGET_RPM > 0
+                && Math.abs(avgRpm - TARGET_RPM) <= FEED_RPM_TOLERANCE
+                && TARGET_RPM - measuredRpm < DIP_RPM;
+    }
+
     /** True while a piece should go into the wheel: gate open, transport feeding. */
     public boolean isFiring() {
         return fireRequested && spinning && atSpeed();
@@ -411,6 +444,8 @@ public class ShooterDm implements SubsystemDm {
         }
         dashboard.addData("REVERSED (used at INIT)", reversedUsed);
         dashboard.addData("Ready to fire", atSpeed());
+        dashboard.addData("Feed", !FEED_ONLY_AT_SPEED ? "any speed (FEED_ONLY_AT_SPEED off)"
+                : readyToFeed() ? "allowed" : "HELD: flywheel not within " + Math.round(FEED_RPM_TOLERANCE) + " RPM");
         if (USE_GATE) {
             dashboard.addData("Gate", gate == null ? "--" : isGateOpen() ? "FEEDING" : "STOPPED");
         }
@@ -439,6 +474,7 @@ public class ShooterDm implements SubsystemDm {
             recordedFault = encoderFault;
         }
         recorder.put("shooter_fire_requested", fireRequested);
+        recorder.put("shooter_ready_to_feed", readyToFeed());
         recorder.put("gate_override", gateTestOpen);
         recorder.put("gate_open", gateOpen);
     }
