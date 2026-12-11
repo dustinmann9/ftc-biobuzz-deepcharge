@@ -25,6 +25,7 @@ import org.firstinspires.ftc.teamcode.dustin.vision.CellSpotsDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.HiveStateDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.HiveStateDm.Alliance;
 import org.firstinspires.ftc.teamcode.dustin.vision.ShotPresetsDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.ShotTableDm;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
@@ -68,11 +69,14 @@ import static com.pedropathing.api.Paths.line;
  *          within AIM_TOLERANCE_DEG; the distance is the median of the camera's last ranges.
  *          ODOMETRY: from the pose to the CELL's saved spot; the distance from the same.
  *          At most AIM_TIMEOUT_MS.
- *   SPIN   the shot preset (CLOSE / MEDIUM / FAR, from the Shooting Test) nearest that distance
- *          sets the flywheel and hood; no distance or no presets = FALLBACK_RPM / _HOOD_POS.
+ *   SPIN   the shot table (vision/ShotTableDm) sets the flywheel and hood for that distance
+ *          (USE_SHOT_TABLE = false: the nearest shot preset, or FALLBACK_RPM / _HOOD_POS).
  *          Wait until the flywheel is within READY_RPM and the hood has settled, at most
  *          READY_TIMEOUT_MS.
- *   FEED   transportRight on for FEED_MS. Balls are counted from the flywheel's dips.
+ *   FEED   for FEED_MS, transportRight runs while the flywheel is at speed
+ *          (ShooterDm.readyToFeed()). Balls are counted from the flywheel's dips.
+ *   TIP    our HIVE's up CELL changing from the start of feeding to TIP_WINDOW_MS after = a
+ *          ball landed: the VOLLEY row says tipped, when, and after how many balls.
  * Every ball is logged with BOTH measures, the camera's and odometry's, whichever was used, so
  * the two can be compared shot by shot.
  *
@@ -161,6 +165,16 @@ public abstract class HiveTourBaseDm extends OpMode {
     /** No distance, or no presets saved: these (the first night's MEDIUM numbers). */
     public static double FALLBACK_RPM = 2190;
     public static double FALLBACK_HOOD_POS = 0.765;
+    /**
+     * true: the flywheel and hood come from the shot table (vision/ShotTableDm) at the measured
+     * distance, as in the TeleOp. false: the nearest shot preset (CLOSE / MEDIUM / FAR).
+     */
+    public static boolean USE_SHOT_TABLE = true;
+    /**
+     * Our HIVE tipping (its up CELL changing) from the start of feeding until this long after
+     * feeding stops counts as this volley's tip: a ball landed in the CELL. ms.
+     */
+    public static double TIP_WINDOW_MS = 3000;
     /** Balls this long after feeding stops still count for that volley, ms. */
     public static double VOLLEY_LATE_MS = 400;
     /** A stay must be this old before its sightings measure CELL spots (the robot has stopped). */
@@ -266,6 +280,12 @@ public abstract class HiveTourBaseDm extends OpMode {
         double aimMs, spinMs;
         boolean ready;
         int balls;
+        /** CAMERA aim: medians of the bearing and the cluster's yaw over the last frames. */
+        double aimBearingDeg = Double.NaN, aimYawDeg = Double.NaN;
+        /** Our HIVE's up CELL when feeding started; the tip (a ball in the CELL), if any. */
+        Cell upAtFeed;
+        long feedStartMs = -1, feedEndMs = -1, tipMs = -1;
+        int ballsBeforeTip = -1;
 
         Volley(int number, String place, Cell cell) {
             this.number = number;
@@ -277,7 +297,13 @@ public abstract class HiveTourBaseDm extends OpMode {
     private Phase phase = Phase.DONE;
     private final ElapsedTime phaseTimer = new ElapsedTime();
     private Volley volley;                     // the open one (counting balls), or null
+    private Volley closing;                    // stopped counting balls, its row waits for a tip (or TIP_WINDOW_MS)
     private long volleyClosesAtMs = -1;
+    private final ShotTableDm shotTable = new ShotTableDm();
+    // The open volley's CELL, last seen by the camera: for balls shot while it is out of view.
+    private TagCameraDm.FromRobot lastSeen;
+    private double lastSeenYawDeg = Double.NaN;
+    private long lastSeenFrameNanos;
     private final List<Volley> volleys = new ArrayList<>();
     private int strayBalls;
     private Pose shootHold;                    // where the robot holds while shooting (planned heading)
@@ -286,6 +312,8 @@ public abstract class HiveTourBaseDm extends OpMode {
     private long lastAimFrame;
     private int aimedFrames;
     private final List<Double> ranges = new ArrayList<>();
+    private final List<Double> bearings = new ArrayList<>();
+    private final List<Double> yaws = new ArrayList<>();
     private ShotDetectorDm.Shot lastShot;
     private Object[] lastShotRow;
 
@@ -363,7 +391,7 @@ public abstract class HiveTourBaseDm extends OpMode {
         battery = new BatteryDm(hardwareMap);
         recorder = new MatchRecorderDm(filePrefix, battery);
         recorder.watchSettings(HiveTourBaseDm.class, HiveStateDm.class, TagCameraDm.class, CellSpotsDm.class,
-                ShotPresetsDm.class, ShooterDm.class, HoodDm.class, ShotDetectorDm.class);
+                ShotPresetsDm.class, ShotTableDm.class, ShooterDm.class, HoodDm.class, ShotDetectorDm.class);
         summary = new CsvLoggerDm(filePrefix + "_summary",
                 "t_s", "event", "name", "x", "y", "heading_deg", "loops", "camera_working_pct",
                 "red_scoring_pct", "red_audience_pct", "blue_audience_pct", "blue_scoring_pct",
@@ -379,7 +407,11 @@ public abstract class HiveTourBaseDm extends OpMode {
                     "t_s", "event", "source", "volley", "place", "cell", "ball", "preset", "distance_used_in",
                     "distance_from", "cam_range_in", "cam_bearing_deg", "odo_range_in", "odo_bearing_deg",
                     "cell_spot", "target_rpm", "hit_rpm", "dip_rpm", "recovery_ms", "hood_pos", "ready",
-                    "aim_ms", "spin_ms", "balls", "x", "y", "heading_deg", "our_up", "battery_v", "note");
+                    "aim_ms", "spin_ms", "balls", "x", "y", "heading_deg", "our_up", "battery_v",
+                    "hood_deg", "cam_yaw_deg", "cam_age_ms",
+                    "last_cam_range_in", "last_cam_bearing_deg", "last_cam_yaw_deg", "last_cam_age_ms",
+                    "aim_cam_bearing_deg", "aim_cam_yaw_deg",
+                    "up_at_feed", "tipped", "tip_after_feed_start_s", "balls_before_tip", "note");
         }
     }
 
@@ -499,6 +531,7 @@ public abstract class HiveTourBaseDm extends OpMode {
                 hood.stop();
                 finishVolley();
                 flushShot();
+                writeVolley();
                 ShooterDm.TARGET_RPM = rpmBefore;
             }
             if (source == ShotSource.CAMERA && running) {
@@ -732,6 +765,10 @@ public abstract class HiveTourBaseDm extends OpMode {
 
     private void startShot() {
         finishVolley();
+        flushShot();
+        writeVolley();   // its tip window is cut short by this volley
+        lastSeen = null;
+        lastSeenYawDeg = Double.NaN;
         Cell cell = cellFacing(at);
         volley = new Volley(volleys.size() + 1, at.text, cell);
         volleys.add(volley);
@@ -745,6 +782,8 @@ public abstract class HiveTourBaseDm extends OpMode {
         lastAimFrame = 0;
         aimedFrames = 0;
         ranges.clear();
+        bearings.clear();
+        yaws.clear();
         phase = Phase.AIM;
         phaseTimer.reset();
         status = tally.name + ": aiming at " + cell.sdkName + " (" + source + ")";
@@ -763,6 +802,8 @@ public abstract class HiveTourBaseDm extends OpMode {
                     if (source == ShotSource.CAMERA) {
                         volley.distanceIn = median(ranges);
                         volley.distanceFrom = ranges.isEmpty() ? "none (CELL not seen)" : "camera, " + ranges.size() + " frames";
+                        volley.aimBearingDeg = median(bearings);
+                        volley.aimYawDeg = median(yaws);
                     }
                     setUpShot();
                 }
@@ -772,6 +813,8 @@ public abstract class HiveTourBaseDm extends OpMode {
                 if (ready || phaseTimer.milliseconds() > READY_TIMEOUT_MS) {
                     volley.spinMs = phaseTimer.milliseconds();
                     volley.ready = ready;
+                    volley.feedStartMs = nowMs();
+                    volley.upAtFeed = hive.up(ours());
                     feed(true);
                     phase = Phase.FEED;
                     phaseTimer.reset();
@@ -784,7 +827,11 @@ public abstract class HiveTourBaseDm extends OpMode {
                 if (phaseTimer.milliseconds() > feedMs) {
                     feed(false);
                     volleyClosesAtMs = nowMs();
+                    volley.feedEndMs = volleyClosesAtMs;
                     phase = Phase.DONE;
+                } else {
+                    // Like Square in the TeleOp: each ball waits for the flywheel to recover.
+                    feed(shooter.readyToFeed());
                 }
                 break;
             default:
@@ -805,8 +852,12 @@ public abstract class HiveTourBaseDm extends OpMode {
             return false;
         }
         ranges.add(seen.rangeIn);
+        bearings.add(seen.bearingDeg);
+        yaws.add(cluster.ftcPose == null ? Double.NaN : cluster.ftcPose.yaw);
         while (ranges.size() > RANGE_SAMPLES) {
             ranges.remove(0);
+            bearings.remove(0);
+            yaws.remove(0);
         }
         aimedFrames = Math.abs(seen.bearingDeg) < AIM_TOLERANCE_DEG ? aimedFrames + 1 : 0;
         if (aimedFrames >= AIM_FRAMES) {
@@ -852,8 +903,14 @@ public abstract class HiveTourBaseDm extends OpMode {
 
     /** The preset nearest the distance (or the fallback) to the flywheel and hood. */
     private void setUpShot() {
-        ShotPresetsDm.Spot spot = presets.choose(volley.distanceIn);
-        if (spot == null) {
+        ShotPresetsDm.Spot spot = USE_SHOT_TABLE ? null : presets.choose(volley.distanceIn);
+        if (USE_SHOT_TABLE) {
+            // No distance: the table's middle row (see ShotTableDm).
+            volley.preset = Double.isNaN(volley.distanceIn) ? "TABLE (no distance)"
+                    : shotTable.isInRange(volley.distanceIn, Double.NaN) ? "TABLE" : "TABLE (out of range)";
+            volley.targetRpm = shotTable.targetRpm(volley.distanceIn);
+            volley.hoodPos = HoodDm.positionFor(shotTable.hoodAngleDeg(volley.distanceIn));
+        } else if (spot == null) {
             volley.preset = Double.isNaN(volley.distanceIn) ? "FALLBACK (no distance)" : "FALLBACK (no presets)";
             volley.targetRpm = FALLBACK_RPM;
             volley.hoodPos = FALLBACK_HOOD_POS;
@@ -883,6 +940,9 @@ public abstract class HiveTourBaseDm extends OpMode {
     /** Balls from the flywheel's dips: each into the open volley, or stray. */
     private void watchBalls() {
         long now = nowMs();
+        rememberSighting();
+        watchForTip(volley, now);
+        watchForTip(closing, now);
         ShotDetectorDm.Shot shot = detector.update(now, shooter.isSpinning() && !shooter.hasEncoderFault(),
                 ShooterDm.TARGET_RPM, shooter.getRPM(), shooter.getAvgRPM());
         if (shot != null) {
@@ -904,6 +964,43 @@ public abstract class HiveTourBaseDm extends OpMode {
         if (volley != null && volleyClosesAtMs >= 0 && now - volleyClosesAtMs > VOLLEY_LATE_MS) {
             finishVolley();
         }
+        if (closing != null && (closing.tipMs >= 0 || closing.feedEndMs < 0
+                || now - closing.feedEndMs > TIP_WINDOW_MS)) {
+            flushShot();
+            writeVolley();
+        }
+    }
+
+    /** The open volley's CELL, whenever the camera sees enough of it: kept for balls shot while it's out of view. */
+    private void rememberSighting() {
+        if (volley == null) {
+            return;
+        }
+        AprilTagClusterDetection cluster = camera.cluster(volley.cell);
+        if (cluster == null || cluster.percentClusterFound < CellSpotsDm.MIN_CLUSTER_PCT
+                || cluster.frameAcquisitionNanoTime == lastSeenFrameNanos) {
+            return;
+        }
+        TagCameraDm.FromRobot seen = TagCameraDm.fromRobot(cluster);
+        if (seen != null) {
+            lastSeen = seen;
+            lastSeenYawDeg = cluster.ftcPose == null ? Double.NaN : cluster.ftcPose.yaw;
+            lastSeenFrameNanos = cluster.frameAcquisitionNanoTime;
+        }
+    }
+
+    /** Our HIVE tipping while this volley feeds, or within TIP_WINDOW_MS after: a ball landed. */
+    private void watchForTip(Volley v, long now) {
+        if (v == null || v.feedStartMs < 0 || v.tipMs >= 0 || v.upAtFeed == null) {
+            return;
+        }
+        Cell up = hive.up(ours());
+        if (up != null && up != v.upAtFeed) {
+            v.tipMs = now;
+            v.ballsBeforeTip = v.balls;
+            recorder.event(String.format("volley %d TIPPED our hive (%s up) %.1f s after feeding started, after %d balls",
+                    v.number, HiveStateDm.shortName(up), (now - v.feedStartMs) / 1000.0, v.balls));
+        }
     }
 
     private void flushShot() {
@@ -913,24 +1010,42 @@ public abstract class HiveTourBaseDm extends OpMode {
         }
     }
 
+    /** Stop counting balls for the open volley; its row is written once its tip window is over. */
     private void finishVolley() {
         if (volley == null) {
             return;
         }
-        shotsFile.writeRow(shotRow("VOLLEY", null));
-        recorder.event(String.format("volley %d at %s: %d balls (%s, %s)", volley.number, volley.place,
-                volley.balls, volley.preset, volley.distanceFrom));
+        writeVolley();   // an older one still waiting
+        closing = volley;
         volley = null;
         volleyClosesAtMs = -1;
     }
 
-    /** One row of the shots file: this moment, with the camera's AND odometry's view of the CELL. */
+    /** The waiting volley's row, with whether it tipped our hive. */
+    private void writeVolley() {
+        if (closing == null) {
+            return;
+        }
+        shotsFile.writeRow(shotRow("VOLLEY", null, closing));
+        recorder.event(String.format("volley %d at %s: %d balls (%s, %s), %s", closing.number, closing.place,
+                closing.balls, closing.preset, closing.distanceFrom,
+                closing.tipMs >= 0 ? "TIPPED" : "no tip"));
+        closing = null;
+    }
+
     private Object[] shotRow(String event, ShotDetectorDm.Shot shot) {
-        Volley v = volley;
+        return shotRow(event, shot, volley);
+    }
+
+    /** One row of the shots file: this moment, with the camera's AND odometry's view of the CELL. */
+    private Object[] shotRow(String event, ShotDetectorDm.Shot shot, Volley v) {
         Cell cell = v != null ? v.cell : cellFacing(at);
         Pose now = follower.pose();
         AprilTagClusterDetection cluster = camera.cluster(cell);
         TagCameraDm.FromRobot seen = cluster == null ? null : TagCameraDm.fromRobot(cluster);
+        boolean lastKnown = lastSeen != null && v != null && v == volley;
+        boolean fed = v != null && v.feedStartMs >= 0;
+        boolean tipped = v != null && v.tipMs >= 0;
         double[] spot = cellSpots.get(cell);
         Double odoRange = spot == null ? null : Math.hypot(spot[0] - now.x(), spot[1] - now.y());
         Double odoBearing = spot == null ? null
@@ -946,16 +1061,35 @@ public abstract class HiveTourBaseDm extends OpMode {
                 v == null ? "" : v.ready, v == null ? "" : Math.round(v.aimMs), v == null ? "" : Math.round(v.spinMs),
                 v == null ? "" : v.balls, round1(now.x()), round1(now.y()), Math.round(Math.toDegrees(now.heading())),
                 HiveStateDm.shortName(hive.up(ours())), round1(battery.getVoltage()),
+                round1(hood.angleDeg()),
+                seen == null || cluster.ftcPose == null ? "" : round1(cluster.ftcPose.yaw),
+                cluster == null ? "" : Math.round(TagCameraDm.ageMs(cluster)),
+                lastKnown ? round1(lastSeen.rangeIn) : "", lastKnown ? round1(lastSeen.bearingDeg) : "",
+                lastKnown && !Double.isNaN(lastSeenYawDeg) ? round1(lastSeenYawDeg) : "",
+                lastKnown ? Math.round((System.nanoTime() - lastSeenFrameNanos) / 1e6) : "",
+                v == null || Double.isNaN(v.aimBearingDeg) ? "" : round1(v.aimBearingDeg),
+                v == null || Double.isNaN(v.aimYawDeg) ? "" : round1(v.aimYawDeg),
+                fed && v.upAtFeed != null ? HiveStateDm.shortName(v.upAtFeed) : "",
+                fed ? tipped : "",
+                tipped ? round1((v.tipMs - v.feedStartMs) / 1000.0) : "",
+                tipped ? v.ballsBeforeTip : "",
                 v == null ? (shot == null ? "" : "stray ball") : clean(v.aimNote)};
     }
 
+    /** The median, NaNs left out; NaN if there are none. */
     private static double median(List<Double> values) {
-        if (values.isEmpty()) {
+        List<Double> known = new ArrayList<>();
+        for (Double value : values) {
+            if (value != null && !Double.isNaN(value)) {
+                known.add(value);
+            }
+        }
+        if (known.isEmpty()) {
             return Double.NaN;
         }
-        double[] sorted = new double[values.size()];
+        double[] sorted = new double[known.size()];
         for (int i = 0; i < sorted.length; i++) {
-            sorted[i] = values.get(i);
+            sorted[i] = known.get(i);
         }
         Arrays.sort(sorted);
         int mid = sorted.length / 2;

@@ -55,10 +55,15 @@ hive by hand.
    Odometry: turn toward the saved cell position; the distance is from the pose. At most 2 s,
    and never more than 25 degrees from the planned heading (5 degrees at the start, against the
    wall).
-2. **Set up:** the saved preset nearest that distance sets the flywheel and hood. No distance or
-   no presets: the fallback numbers.
+2. **Set up:** the shot table (`vision/ShotTableDm`, as in the TeleOp) sets the flywheel and
+   hood for that distance; no distance = the table's middle row. `USE_SHOT_TABLE = false` goes
+   back to the saved preset nearest the distance (no distance or no presets: the fallback numbers).
 3. **Wait** for the flywheel (within 50 RPM) and the hood, at most 3 s.
-4. **Feed** for 2.5 s (3 s for the preloads). Balls are counted from the flywheel's dips.
+4. **Feed** for 2.5 s (3 s for the preloads), transportRight running only while the flywheel is
+   at speed (`ShooterDm.readyToFeed()`, as Square in the TeleOp). Balls are counted from the
+   flywheel's dips.
+5. **Tip:** if our hive's up cell changes from the start of feeding until `TIP_WINDOW_MS` (3 s)
+   after it stops, a ball landed: the volley counts as TIPPED.
 
 Between shots the intake and transportLeft run and transportRight waits, as in Raj's autos.
 
@@ -84,6 +89,13 @@ Prefix `dm_hive_tour`, `dm_tour_camera` or `dm_tour_odometry`:
 - `<prefix>_summary_<time>.csv`: one row per stay, drive and tip, with the % each cell was seen
 - `<prefix>_shots_<time>.csv` (shoot autos): one row per ball (BALL) and per volley (VOLLEY).
   Every ball has **both** measures (camera range and bearing, odometry range and bearing), so the
-  two autos can be compared shot by shot, whichever one aimed
+  two autos can be compared shot by shot, whichever one aimed. Also on every row:
+  - `hood_deg`, and the camera's `cam_yaw_deg` (how far around the cell the robot stands) and
+    `cam_age_ms` (how old that frame is)
+  - `last_cam_range_in` / `_bearing_deg` / `_yaw_deg` / `_age_ms`: the cell's last good sighting
+    in this volley, so a ball shot while the cell is out of view still has a location
+  - VOLLEY rows: `aim_cam_bearing_deg` / `aim_cam_yaw_deg` (medians while aiming, with the
+    distance), `up_at_feed`, `tipped`, `tip_after_feed_start_s` and `balls_before_tip`. The
+    VOLLEY row is written when the tip comes, or `TIP_WINDOW_MS` after feeding stops
 
 Plus `/sdcard/FIRST/dustin/tour_cell_spots.txt`, written at STOP by Tour Shoot - Camera.
