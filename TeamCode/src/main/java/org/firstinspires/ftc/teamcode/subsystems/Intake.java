@@ -37,6 +37,8 @@ public class Intake implements Subsystem {
     private final DcMotorEx motor2;   // null if missing or not fitted
     private final String status;
     private State state = State.OFF;
+    /** Wins over state while set (an auto's eject while driving); null = none. TeleOp never sets it. */
+    private State override = null;
     /** Power used for INTAKE; NaN = INTAKE_POWER. Autos set their own. */
     private double intakePower = Double.NaN;
     private final boolean reversedUsed = REVERSED;   // what INIT actually used
@@ -69,6 +71,15 @@ public class Intake implements Subsystem {
         this.state = state;
     }
 
+    /** Run this instead of the state until cleared with null (the state is kept underneath). */
+    public void setOverride(State override) {
+        this.override = override;
+    }
+
+    public State getOverride() {
+        return override;
+    }
+
     public State getState() {
         return state;
     }
@@ -81,7 +92,7 @@ public class Intake implements Subsystem {
     @Override
     public void update() {
         double power;
-        switch (state) {
+        switch (override != null ? override : state) {
             case INTAKE: power = Double.isNaN(intakePower) ? INTAKE_POWER : intakePower; break;
             case EJECT:  power = EJECT_POWER;  break;
             default:     power = 0;            break;

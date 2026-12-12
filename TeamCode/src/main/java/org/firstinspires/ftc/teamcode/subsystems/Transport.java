@@ -42,6 +42,8 @@ public class Transport implements Subsystem {
     private final CRServo right;
     private final String status;
     private State state = State.OFF;        // left side (and both, when set with setState)
+    /** Wins over both sides' states while set (an auto's eject while driving); null = none. */
+    private State override = null;
     private State rightState = State.OFF;
     private boolean rightStopped = false;
     private final boolean leftReversedUsed = LEFT_REVERSED;    // what INIT actually used
@@ -79,6 +81,20 @@ public class Transport implements Subsystem {
         this.rightState = right;
     }
 
+    /** Run both sides like this until cleared with null (their states are kept underneath). */
+    public void setOverride(State override) {
+        this.override = override;
+    }
+
+    public State getOverride() {
+        return override;
+    }
+
+    /** The right side (transportRight, feeds the flywheel); differs from getState() after setSides(). */
+    public State getRightState() {
+        return rightState;
+    }
+
     public State getState() {
         return state;
     }
@@ -94,10 +110,10 @@ public class Transport implements Subsystem {
     @Override
     public void update() {
         if (left != null) {
-            left.setPower(powerFor(state));
+            left.setPower(powerFor(override != null ? override : state));
         }
         if (right != null) {
-            right.setPower(rightStopped ? 0 : powerFor(rightState));
+            right.setPower(override != null ? powerFor(override) : rightStopped ? 0 : powerFor(rightState));
         }
     }
 

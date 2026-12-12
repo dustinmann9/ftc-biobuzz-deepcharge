@@ -9,6 +9,8 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
+import org.firstinspires.ftc.teamcode.dustin.auto.AutoShotDm;
+import org.firstinspires.ftc.teamcode.dustin.auto.DriveStallDm;
 import org.firstinspires.ftc.teamcode.lib.Dashboard;
 import org.firstinspires.ftc.teamcode.lib.PoseStorage;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -19,6 +21,7 @@ import static com.pedropathing.api.Paths.line;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.groups.Groups.race;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import static com.pedropathing.ivy.pedro.PedroCommands.hold;
@@ -53,9 +56,9 @@ public class BlueFarShootAuto extends OpMode {
     public static double END_Y = 60;
 
     /** Flywheel spin-up time, with transportRight held still. */
-    public static double SPIN_UP_MS = 3000;
+    public static double SPIN_UP_MS = 3000;   // NOT USED since 2026-12-11: waits for the flywheel instead (AutoShotDm.waitForSpeed: READY_RPM, SPIN_UP_TIMEOUT_MS)
     /** How long transportRight feeds the shooter before driving off. Long enough for ALL balls. */
-    public static double SHOOT_MS = 7000;
+    public static double SHOOT_MS = 7000;   // NOT USED since 2026-12-11: shooting waits for the shots (AutoShotDm.volley: SHOTS_PER_VOLLEY, VOLLEY_TIMEOUT_MS)
 
     private final PoseFactory p = PoseFactory.degrees();
 
@@ -64,6 +67,10 @@ public class BlueFarShootAuto extends OpMode {
     private Intake intake;
     private Transport transport;
     private Shooter shooter;
+    /** Flywheel speed and hood angle from the shot table (dustin/auto/AutoShotDm). */
+    private AutoShotDm shot;
+    /** Ends a drive early when the robot pushes but odometry doesn't move (dustin/auto/DriveStallDm). */
+    private DriveStallDm stall;
 
     private String step = "waiting for PLAY";
 
@@ -76,11 +83,13 @@ public class BlueFarShootAuto extends OpMode {
         Scheduler.reset();
         dashboard = new Dashboard(telemetry);
         follower = Constants.create(hardwareMap);
+        stall = new DriveStallDm(hardwareMap, follower);
         follower.setPose(startPose());
 
         intake = new Intake(hardwareMap);
         transport = new Transport(hardwareMap);
         shooter = new Shooter(hardwareMap);
+        shot = new AutoShotDm(hardwareMap);
     }
 
     @Override
@@ -95,6 +104,7 @@ public class BlueFarShootAuto extends OpMode {
         intake.report(dashboard);
         transport.report(dashboard);
         shooter.report(dashboard);
+        dashboard.addData("Shot table", shot.describe());
         dashboard.update();
     }
 
@@ -112,17 +122,18 @@ public class BlueFarShootAuto extends OpMode {
         intake.setState(Intake.State.INTAKE);
         transport.setState(Transport.State.FEED);
         transport.setRightStopped(true);
+        shot.aim(START_X);   // flywheel + hood for the start spot, from the shot table
         shooter.setSpinning(true);
         step = "spinning up";
 
         schedule(sequential(
-                waitMs(SPIN_UP_MS),
+                shot.waitForSpeed("preloads"),   // was waitMs(SPIN_UP_MS): feed once the flywheel is up to speed
                 instant(() -> {
                     transport.setRightStopped(false);
                     shooter.setGateTestOpen(true);   // timed: feed whatever the RPM reads
                     step = "shooting";
                 }),
-                waitMs(SHOOT_MS),
+                shot.volley("preloads", intake, transport, true, true),   // waits for the shots (was waitMs(SHOOT_MS))
                 instant(() -> {
                     intake.setState(Intake.State.OFF);
                     transport.setState(Transport.State.OFF);
@@ -130,7 +141,7 @@ public class BlueFarShootAuto extends OpMode {
                     shooter.setSpinning(false);
                     step = "driving to the flower";
                 }),
-                follow(follower, toFlower),
+                race(follow(follower, toFlower), stall.watch(() -> step)),   // leaves the flower spot if stuck
                 instant(() -> step = "turning 180 and holding"),
                 hold(follower, endTurned)
         ));
@@ -144,6 +155,7 @@ public class BlueFarShootAuto extends OpMode {
         intake.update();
         transport.update();
         shooter.update();
+        shot.update(shooter);
 
         Pose pose = follower.pose();
         PoseStorage.save(pose);
@@ -153,6 +165,7 @@ public class BlueFarShootAuto extends OpMode {
         intake.report(dashboard);
         transport.report(dashboard);
         shooter.report(dashboard);
+        dashboard.addData("Shot table", shot.describe());
         dashboard.update();
     }
 
@@ -162,5 +175,6 @@ public class BlueFarShootAuto extends OpMode {
         intake.stop();
         transport.stop();
         shooter.stop();
+        shot.stop();
     }
 }

@@ -53,6 +53,22 @@ public class Shooter implements Subsystem {
     public static double KS = 0.02;
     /** Power per RPM of error -- how hard it pushes to catch up after a shot. */
     public static double KP = 0.0004;
+    /**
+     * Integral: keeps adding power while the wheel stays under target, so it reaches the target
+     * whatever the battery or drag (feedforward + KP alone settles short). 0 = off, as before;
+     * Dustin's auto helper (dustin/auto/AutoShotDm) turns it on during the autos with his
+     * ShooterDm's tuned value. Only builds within I_ZONE_RPM of the target (not the whole
+     * spin-up), never adds more than MAX_I_POWER, and after a shot's dip it goes back to what it
+     * was before the shot (ANTI_WINDUP), so the wheel doesn't overshoot.
+     */
+    public static double KI = 0;
+    public static double MAX_I_POWER = 0.4;
+    public static double I_ZONE_RPM = 300;
+    public static boolean ANTI_WINDUP = true;
+    /** Further below target than this = a dip (a ball went through), for ANTI_WINDUP. */
+    public static double DIP_RPM = 75;
+    /** Within DIP_RPM this long = steady: its integral is the one to go back to after a dip. ms */
+    public static double STEADY_MS = 300;
     public static double NOMINAL_VOLTS = 12.0;
     public static double MAX_POWER = 1.0;
     /** How close counts as "at speed". */
@@ -82,6 +98,12 @@ public class Shooter implements Subsystem {
     private double volts = NOMINAL_VOLTS;
     private final ElapsedTime voltageTimer = new ElapsedTime();
     private final ElapsedTime lowReadingTimer = new ElapsedTime();
+    private final ElapsedTime loopTimer = new ElapsedTime();
+    private final ElapsedTime steadyTimer = new ElapsedTime();
+    private double integral = 0;        // RPM-seconds of error
+    private double steadyIntegral = 0;  // the integral while the wheel was last steady
+    private boolean steadyKnown = false;
+    private boolean inDip = false;
     /** true while the encoder reading can't be trusted: feedforward only, no KP. */
     private boolean noReading = false;
     private String noReadingReason = "";
@@ -175,6 +197,44 @@ public class Shooter implements Subsystem {
         return isFiring() || gateTestOpen;
     }
 
+    /**
+     * ANTI_WINDUP: remember the integral while the wheel is steady; when a dip has climbed back
+     * to the target, take back whatever the integral gained during the dip (else it overshoots).
+     */
+    private void limitWindup(double error) {
+        if (Math.abs(error) >= DIP_RPM) {
+            steadyTimer.reset();
+        }
+        if (error > DIP_RPM) {
+            inDip = true;
+        } else if (inDip) {
+            if (error <= 0) {   // back up to the target
+                inDip = false;
+                if (ANTI_WINDUP && steadyKnown && integral > steadyIntegral) {
+                    integral = steadyIntegral;
+                }
+            }
+        } else if (steadyTimer.milliseconds() > STEADY_MS) {
+            steadyIntegral = integral;
+            steadyKnown = true;
+        }
+    }
+
+    /** Power the integral adds right now (0 while KI is 0). */
+    public double getIntegralPower() {
+        return KI * integral;
+    }
+
+    /** Power sent to the flywheel motor last loop, 0-1. */
+    public double getPower() {
+        return power;
+    }
+
+    /** Battery voltage as last read (every 250 ms), volts. */
+    public double getVolts() {
+        return volts;
+    }
+
     @Override
     public void update() {
         if (battery != null && voltageTimer.milliseconds() > 250) {
@@ -187,6 +247,10 @@ public class Shooter implements Subsystem {
             power = 0;
             noReading = false;
             lowReadingTimer.reset();
+            integral = 0;
+            steadyKnown = false;
+            inDip = false;
+            loopTimer.reset();
         } else {
             double feedforward = (KV * TARGET_RPM + KS) * NOMINAL_VOLTS / volts;
 
@@ -207,7 +271,23 @@ public class Shooter implements Subsystem {
                 }
             }
 
-            double correction = noReading ? 0 : KP * (TARGET_RPM - rpm);
+            double error = TARGET_RPM - rpm;
+            double correction = 0;
+            if (!noReading) {
+                double dt = Math.min(loopTimer.seconds(), 0.1);
+                limitWindup(error);
+                // Integrate only near the target (not the whole spin-up from 0), and not while
+                // the power is already flat out the way the error wants.
+                if (KI > 0 && Math.abs(error) < I_ZONE_RPM) {
+                    double unclipped = feedforward + KP * error + KI * integral;
+                    boolean saturated = (unclipped >= MAX_POWER && error > 0) || (unclipped <= 0 && error < 0);
+                    if (!saturated) {
+                        integral = Range.clip(integral + error * dt, -MAX_I_POWER / KI, MAX_I_POWER / KI);
+                    }
+                }
+                correction = KP * error + KI * integral;
+            }
+            loopTimer.reset();
             power = Range.clip(feedforward + correction, 0, MAX_POWER);
         }
 

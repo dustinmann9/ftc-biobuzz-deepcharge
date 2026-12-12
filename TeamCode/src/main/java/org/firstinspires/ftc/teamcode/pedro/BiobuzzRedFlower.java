@@ -12,6 +12,8 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.dustin.auto.AutoShotDm;
+import org.firstinspires.ftc.teamcode.dustin.auto.DriveStallDm;
 import org.firstinspires.ftc.teamcode.lib.Dashboard;
 import org.firstinspires.ftc.teamcode.lib.PoseStorage;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -32,11 +34,11 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
  *
  * Mechanisms (this robot has no gate): the flywheel runs from PLAY until parking. While
  * picking up, the intake + transportLeft run and transportRight stays still, so the balls
- * wait. Shooting = transportRight on (with the intake + transportLeft) for SHOOT_MS.
+  * wait. Shooting = transportRight on (with the intake + transportLeft) until 4 shots are counted (AutoShotDm.volley; ejects if short).
  * FEED_ON_ARRIVAL = true starts transportRight when the robot reaches the shooting spot;
  * false starts it as soon as a flower pick-up is done, i.e. while still driving.
  *
- *   0  at START: wait SPIN_UP_MS for the flywheel, shoot the preloads for PRELOAD_SHOOT_MS
+  *   0  at START: wait SPIN_UP_MS for the flywheel, shoot the preloads until 4 shots are counted (AutoShotDm.volley; ejects if short)
  *
  *   1  from START (same as BiobuzzRedAuto, pressed against the x = 0 wall), drive straight
  *      off the wall to OFF_WALL without turning -- turning right at the wall would swing a
@@ -60,7 +62,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
  *      FLOWER_2_STAY_MS (picking up)
  *  13  drive FLOWER_2_FORWARD_IN straight forward
  *  14  flower servo up (FLOWER_REST_POSITION), wait FLOWER_WAIT_MS
- *  15  drive back to SHOOT and shoot that load for SHOOT_MS; flywheel, intake, transport off
+  *  15  drive back to SHOOT and shoot that load until 4 shots are counted (AutoShotDm.volley; ejects if short); flywheel, intake, transport off
  *  16  park at PARK (same as BiobuzzRedAuto's park), curving through PARK_CONTROL, and hold
  * Steps 10-16 keep the heading the robot had at SHOOT.
  *
@@ -125,11 +127,11 @@ public class BiobuzzRedFlower extends OpMode {
     public static double PARK_CONTROL_X = 100, PARK_CONTROL_Y = 83;
 
     /** Flywheel spin-up before the first shot (it starts at PLAY and runs until parking). */
-    public static double SPIN_UP_MS = 2000;
+    public static double SPIN_UP_MS = 2000;   // NOT USED since 2026-12-11: waits for the flywheel instead (AutoShotDm.waitForSpeed: READY_RPM, SPIN_UP_TIMEOUT_MS)
     /** How long transportRight feeds the preloads into the flywheel. Raise it if a ball is left. */
-    public static double PRELOAD_SHOOT_MS = 3000;
+    public static double PRELOAD_SHOOT_MS = 3000;   // NOT USED since 2026-12-11: shooting waits for the shots (AutoShotDm.volley: SHOTS_PER_VOLLEY, VOLLEY_TIMEOUT_MS)
     /** How long transportRight feeds the flywheel for each picked-up load. */
-    public static double SHOOT_MS = 1500;
+    public static double SHOOT_MS = 1500;   // NOT USED since 2026-12-11: shooting waits for the shots (AutoShotDm.volley: SHOTS_PER_VOLLEY, VOLLEY_TIMEOUT_MS)
     /** true = start feeding when the robot reaches the shooting spot; false = right after a pick-up. */
     public static boolean FEED_ON_ARRIVAL = true;
 
@@ -147,6 +149,10 @@ public class BiobuzzRedFlower extends OpMode {
     private Intake intake;
     private Transport transport;
     private Shooter shooter;
+    /** Flywheel speed and hood angle from the shot table (dustin/auto/AutoShotDm). */
+    private AutoShotDm shot;
+    /** Ends a drive early when the robot pushes but odometry doesn't move (dustin/auto/DriveStallDm). */
+    private DriveStallDm stall;
     private final ElapsedTime autoTimer = new ElapsedTime();
 
     private String step = "waiting for PLAY";
@@ -162,11 +168,13 @@ public class BiobuzzRedFlower extends OpMode {
         Scheduler.reset();
         dashboard = new Dashboard(telemetry);
         follower = Constants.create(hardwareMap);
+        stall = new DriveStallDm(hardwareMap, follower);
         follower.setPose(startPose());
         flowerServo = hardwareMap.tryGet(Servo.class, FLOWER_SERVO_NAME);
         intake = new Intake(hardwareMap);
         transport = new Transport(hardwareMap);
         shooter = new Shooter(hardwareMap);
+        shot = new AutoShotDm(hardwareMap);
     }
 
     @Override
@@ -221,17 +229,20 @@ public class BiobuzzRedFlower extends OpMode {
         step = "off the wall";
         autoTimer.reset();
         intake.setIntakePower(INTAKE_POWER);
+        shot.aim(START_X);   // flywheel + hood for the start spot, from the shot table
         shooter.setSpinning(true);
         step = "flywheel spinning up";
         schedule(sequential(
                 // 0. Shoot the preloads, then go into pick-up mode (right side holds the balls).
-                waitMs(SPIN_UP_MS),
+                shot.waitForSpeed("preloads"),   // was waitMs(SPIN_UP_MS): feed once the flywheel is up to speed
                 instant(() -> {
                     feed();
                     step = "shooting the preloads";
                 }),
-                waitMs(PRELOAD_SHOOT_MS),
+                shot.volley("preloads", intake, transport, true, true),   // waits for the shots (was waitMs(PRELOAD_SHOOT_MS))
                 instant(this::pickUp),
+                // The rest is shot from SHOOT: flywheel + hood for it now, while driving there.
+                instant(() -> shot.aim(SHOOT_X)),
 
                 // 1. Straight off the wall.
                 instant(() -> step = "off the wall"),
@@ -286,12 +297,13 @@ public class BiobuzzRedFlower extends OpMode {
                 driveWithTimeout(across),
                 instant(() -> step = "curving to the shooting spot"),
                 driveWithTimeout(toShoot),
+                shot.waitForSpeed("load1"),   // flywheel up to speed before feeding
                 instant(() -> {
                     follower.hold(follower.pose());
                     feed();
                     step = "shooting load 1";
                 }),
-                waitMs(SHOOT_MS),
+                shot.volley("load1", intake, transport, false, true),   // waits for the shots (was waitMs(SHOOT_MS))
                 instant(this::pickUp),
 
                 // 10. Forward.
@@ -335,12 +347,13 @@ public class BiobuzzRedFlower extends OpMode {
                 // 15. Back to the shooting spot and shoot; then everything off for parking.
                 instant(() -> step = "back to the shooting spot"),
                 driveWithTimeout(backToShoot),
+                shot.waitForSpeed("load2"),   // flywheel up to speed before feeding
                 instant(() -> {
                     follower.hold(follower.pose());
                     feed();
                     step = "shooting load 2";
                 }),
-                waitMs(SHOOT_MS),
+                shot.volley("load2", intake, transport, false, false),   // waits for the shots (was waitMs(SHOOT_MS))
                 instant(() -> {
                     shooter.setSpinning(false);
                     intake.setState(Intake.State.OFF);
@@ -385,7 +398,7 @@ public class BiobuzzRedFlower extends OpMode {
 
     /** Follows a path, but moves on after PATH_TIMEOUT_MS even if the end is never reached. */
     private Command driveWithTimeout(Path path) {
-        return race(follow(follower, path), waitMs(PATH_TIMEOUT_MS));
+        return race(follow(follower, path), waitMs(PATH_TIMEOUT_MS), stall.watch(() -> step));
     }
 
     @Override
@@ -396,6 +409,7 @@ public class BiobuzzRedFlower extends OpMode {
         intake.update();
         transport.update();
         shooter.update();
+        shot.update(shooter);
 
         Pose pose = follower.pose();
         PoseStorage.save(pose);
@@ -407,6 +421,7 @@ public class BiobuzzRedFlower extends OpMode {
         intake.report(dashboard);
         transport.report(dashboard);
         shooter.report(dashboard);
+        dashboard.addData("Shot table", shot.describe());
         dashboard.update();
     }
 
@@ -417,5 +432,6 @@ public class BiobuzzRedFlower extends OpMode {
         intake.stop();
         transport.stop();
         shooter.stop();
+        shot.stop();
     }
 }

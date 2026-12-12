@@ -11,6 +11,8 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.dustin.auto.AutoShotDm;
+import org.firstinspires.ftc.teamcode.dustin.auto.DriveStallDm;
 import org.firstinspires.ftc.teamcode.lib.Dashboard;
 import org.firstinspires.ftc.teamcode.lib.PoseStorage;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -92,10 +94,10 @@ public class BiobuzzRedAuto extends OpMode {
     /** Power while creeping along the balls (0-1). Lower = slower, gentler intake. */
     public static double CREEP_POWER = 0.3;
 
-    public static double SPIN_UP_1_MS = 3000;
-    public static double SPIN_UP_2_MS = 2000;
+    public static double SPIN_UP_1_MS = 3000;   // NOT USED since 2026-12-11: waits for the flywheel instead (AutoShotDm.waitForSpeed: READY_RPM, SPIN_UP_TIMEOUT_MS)
+    public static double SPIN_UP_2_MS = 2000;   // NOT USED since 2026-12-11: waits for the flywheel instead (AutoShotDm.waitForSpeed: READY_RPM, SPIN_UP_TIMEOUT_MS)
     /** Long enough for ALL balls to go through. Raise it if a ball is left behind. */
-    public static double SHOOT_MS = 2000;
+    public static double SHOOT_MS = 2000;   // NOT USED since 2026-12-11: shooting waits for the shots (AutoShotDm.volley: SHOTS_PER_VOLLEY, VOLLEY_TIMEOUT_MS)
     /** Extra time at the end of the row so the last ball gets pulled in. */
     public static double INTAKE_WAIT_MS = 1000;
     /** Safety limits: give up on a drive after this long and carry on. */
@@ -110,6 +112,10 @@ public class BiobuzzRedAuto extends OpMode {
     private Intake intake;
     private Transport transport;
     private Shooter shooter;
+    /** Flywheel speed and hood angle from the shot table (dustin/auto/AutoShotDm). */
+    private AutoShotDm shot;
+    /** Ends a drive early when the robot pushes but odometry doesn't move (dustin/auto/DriveStallDm). */
+    private DriveStallDm stall;
 
     private String step = "waiting for PLAY";
     /** Where the robot really was at the second shot and at the end -- stays on screen. */
@@ -130,11 +136,13 @@ public class BiobuzzRedAuto extends OpMode {
         Scheduler.reset();
         dashboard = new Dashboard(telemetry);
         follower = Constants.create(hardwareMap);
+        stall = new DriveStallDm(hardwareMap, follower);
         follower.setPose(pose(START_X, START_Y));
 
         intake = new Intake(hardwareMap);
         transport = new Transport(hardwareMap);
         shooter = new Shooter(hardwareMap);
+        shot = new AutoShotDm(hardwareMap);
     }
 
     @Override
@@ -148,6 +156,7 @@ public class BiobuzzRedAuto extends OpMode {
         intake.report(dashboard);
         transport.report(dashboard);
         shooter.report(dashboard);
+        dashboard.addData("Shot table", shot.describe());
         dashboard.update();
     }
 
@@ -170,19 +179,20 @@ public class BiobuzzRedAuto extends OpMode {
         Path toShoot2 = line(turn, shootSpot2).constant(turn);
         Path toPark = curve(shootSpot2, turnedPose(PARK_CONTROL_X, PARK_CONTROL_Y), park).constant(turn);
 
+        shot.aim(START_X);   // flywheel + hood for the start spot, from the shot table
         shooter.setSpinning(true);
         step = "spinning up (1)";
 
         schedule(sequential(
                 // 1. Shoot the preloads.
-                waitMs(SPIN_UP_1_MS),
+                shot.waitForSpeed("preloads"),   // was waitMs(SPIN_UP_1_MS)
                 instant(() -> {
                     intake.setState(Intake.State.INTAKE);
                     transport.setState(Transport.State.FEED);
                     shooter.setGateTestOpen(true);
                     step = "shooting (1)";
                 }),
-                waitMs(SHOOT_MS),
+                shot.volley("preloads", intake, transport, true, true),   // waits for the shots (was waitMs(SHOOT_MS))
 
                 // 2. Shooter off; intake + transport keep running, balls wait at the gate.
                 instant(() -> {
@@ -228,17 +238,18 @@ public class BiobuzzRedAuto extends OpMode {
                 instant(() -> {
                     follower.hold(follower.pose());
                     shooter.setSpinning(true);
+                    shot.aim(SHOOT_2_X);   // flywheel + hood for the second spot, from the shot table
                     shot2At = where();
                     step = "spinning up (2)";
                 }),
-                waitMs(SPIN_UP_2_MS),
+                shot.waitForSpeed("2"),   // was waitMs(SPIN_UP_2_MS)
                 instant(() -> {
                     intake.setState(Intake.State.INTAKE);
                     transport.setState(Transport.State.FEED);
                     shooter.setGateTestOpen(true);
                     step = "shooting (2)";
                 }),
-                waitMs(SHOOT_MS),
+                shot.volley("2", intake, transport, false, false),   // waits for the shots (was waitMs(SHOOT_MS))
 
                 // 9. Park.
                 instant(() -> {
@@ -279,7 +290,7 @@ public class BiobuzzRedAuto extends OpMode {
 
     /** Follows a path, but moves on after PATH_TIMEOUT_MS even if the end is never reached. */
     private Command driveWithTimeout(Path path) {
-        return race(follow(follower, path), waitMs(PATH_TIMEOUT_MS));
+        return race(follow(follower, path), waitMs(PATH_TIMEOUT_MS), stall.watch(() -> step));
     }
 
     @Override
@@ -290,6 +301,7 @@ public class BiobuzzRedAuto extends OpMode {
         intake.update();
         transport.update();
         shooter.update();
+        shot.update(shooter);
 
         Pose pose = follower.pose();
         PoseStorage.save(pose);
@@ -301,6 +313,7 @@ public class BiobuzzRedAuto extends OpMode {
         intake.report(dashboard);
         transport.report(dashboard);
         shooter.report(dashboard);
+        dashboard.addData("Shot table", shot.describe());
         dashboard.update();
     }
 
@@ -311,5 +324,6 @@ public class BiobuzzRedAuto extends OpMode {
         intake.stop();
         transport.stop();
         shooter.stop();
+        shot.stop();
     }
 }

@@ -12,6 +12,8 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.dustin.auto.AutoShotDm;
+import org.firstinspires.ftc.teamcode.dustin.auto.DriveStallDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.BatteryDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.CsvLoggerDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
@@ -92,6 +94,10 @@ public class BiobuzzRedFlowerHive extends OpMode {
     private Intake intake;
     private Transport transport;
     private Shooter shooter;
+    /** Flywheel speed and hood angle from the shot table (dustin/auto/AutoShotDm). */
+    private AutoShotDm autoShot;
+    /** Ends a drive early when the robot pushes but odometry doesn't move (dustin/auto/DriveStallDm). */
+    private DriveStallDm stall;
     private TagCameraDm camera;
     private final HiveStateDm hive = new HiveStateDm();
     private final ShotDetectorDm detector = new ShotDetectorDm();
@@ -142,11 +148,13 @@ public class BiobuzzRedFlowerHive extends OpMode {
         Scheduler.reset();
         dashboard = new Dashboard(telemetry);
         follower = Constants.create(hardwareMap);
+        stall = new DriveStallDm(hardwareMap, follower);
         follower.setPose(startPose());
         flowerServo = hardwareMap.tryGet(Servo.class, FLOWER_SERVO_NAME);
         intake = new Intake(hardwareMap);
         transport = new Transport(hardwareMap);
         shooter = new Shooter(hardwareMap);
+        autoShot = new AutoShotDm(hardwareMap);
 
         ours = RED_ALLIANCE ? Alliance.RED : Alliance.BLUE;
         camera = new TagCameraDm(hardwareMap);
@@ -217,17 +225,20 @@ public class BiobuzzRedFlowerHive extends OpMode {
         autoTimer.reset();
         recorder.setPhase("RUN");
         intake.setIntakePower(INTAKE_POWER);
+        autoShot.aim(START_X);   // flywheel + hood for the start spot, from the shot table
         shooter.setSpinning(true);
         step = "flywheel spinning up";
         schedule(sequential(
                 // 0. Shoot the preloads, then go into pick-up mode (right side holds the balls).
-                waitMs(SPIN_UP_MS),
+                autoShot.waitForSpeed("preloads"),   // was waitMs(SPIN_UP_MS): feed once the flywheel is up to speed
                 instant(() -> {
                     feed("preloads @ start");
                     step = "shooting the preloads";
                 }),
-                waitMs(PRELOAD_SHOOT_MS),
+                autoShot.volley("preloads", intake, transport, true, true),   // waits for the shots (was waitMs(PRELOAD_SHOOT_MS))
                 instant(this::pickUp),
+                // The rest is shot from SHOOT: flywheel + hood for it now, while driving there.
+                instant(() -> autoShot.aim(SHOOT_X)),
 
                 // 1. Straight off the wall.
                 instant(() -> step = "off the wall"),
@@ -283,12 +294,13 @@ public class BiobuzzRedFlowerHive extends OpMode {
                 driveWithTimeout(across),
                 instant(() -> step = "curving to the shooting spot"),
                 driveWithTimeout(toShoot),
+                autoShot.waitForSpeed("load1"),   // flywheel up to speed before feeding
                 instant(() -> {
                     follower.hold(follower.pose());
                     feed("load 1 @ shoot");
                     step = "shooting load 1";
                 }),
-                waitMs(SHOOT_MS),
+                autoShot.volley("load1", intake, transport, false, true),   // waits for the shots (was waitMs(SHOOT_MS))
                 instant(this::pickUp),
 
                 // 10. Forward.
@@ -333,12 +345,13 @@ public class BiobuzzRedFlowerHive extends OpMode {
                 // 15. Back to the shooting spot and shoot; then everything off for parking.
                 instant(() -> step = "back to the shooting spot"),
                 driveWithTimeout(backToShoot),
+                autoShot.waitForSpeed("load2"),   // flywheel up to speed before feeding
                 instant(() -> {
                     follower.hold(follower.pose());
                     feed("load 2 @ shoot");
                     step = "shooting load 2";
                 }),
-                waitMs(SHOOT_MS),
+                autoShot.volley("load2", intake, transport, false, false),   // waits for the shots (was waitMs(SHOOT_MS))
                 instant(() -> {
                     closeVolley();
                     shooter.setSpinning(false);
@@ -592,7 +605,7 @@ public class BiobuzzRedFlowerHive extends OpMode {
 
     /** Follows a path, but moves on after PATH_TIMEOUT_MS even if the end is never reached. */
     private Command driveWithTimeout(Path path) {
-        return race(follow(follower, path), waitMs(PATH_TIMEOUT_MS));
+        return race(follow(follower, path), waitMs(PATH_TIMEOUT_MS), stall.watch(() -> step));
     }
 
     @Override
@@ -603,6 +616,7 @@ public class BiobuzzRedFlowerHive extends OpMode {
         intake.update();
         transport.update();
         shooter.update();
+        autoShot.update(shooter);
         watchBalls();
         watchHive();
         record();
@@ -628,6 +642,7 @@ public class BiobuzzRedFlowerHive extends OpMode {
         intake.stop();
         transport.stop();
         shooter.stop();
+        autoShot.stop();
         finishVolley();
         try {
             recorder.setPhase("STOP");
