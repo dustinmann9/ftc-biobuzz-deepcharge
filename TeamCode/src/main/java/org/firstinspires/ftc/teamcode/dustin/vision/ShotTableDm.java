@@ -57,27 +57,29 @@ public class ShotTableDm {
     public static final File FILE = new File(Environment.getExternalStorageDirectory(), "FIRST/dustin/shot_table.csv");
 
     /**
-     * { distance in, hood deg, flywheel RPM }, sorted by distance: the 2026-12-10 Shooting Test
-     * (recordings/2026-12-10, dm_shots_1796950255822.csv). Hood degrees are uncalibrated
-     * (HoodDm.CALIBRATED is false), the same as the Shooting Test shows and records.
+     * { distance in, hood deg, flywheel RPM }, sorted by distance: the 2026-12-11 Shooting Tests
+     * after the hood gears were re-installed, red (recordings/2026-12-11,
+     * dm_shots_1797043100601.csv) and blue (dm_shots_1797045003738.csv). Hood degrees are
+     * uncalibrated (HoodDm.CALIBRATED is false), the same as the Shooting Test shows and records.
+     * Distance = floor distance from the robot's center to the cell, from the camera only.
      *
-     * 2026-12-11: the hood gears were re-installed one position off, about 13 degrees. Every
-     * angle recorded on 12-10 is lowered by 13 (recorded 51 -> 38 here), and so are the hood's
-     * end stops (HoodDm MIN_POS / MAX_POS / RESET_POS), so each row puts the hood where it was
-     * when that shot was taken.
+     * Medium range is 25 deg: red settled on 23 deg / 2295 at 32-37 in (battery 11.4-12.0 V),
+     * blue on 27 deg / 2275 at 30-36 in (12.4-12.8 V). The best angle rises with the battery
+     * (the flywheel holds its speed; the feed axles and hood servo don't), so the middle is used.
      *
-     * 2026-12-11 TeleOp (recordings/2026-12-11, dm_teleop_pedro_1797042383924.csv): with that
-     * table the operator settled on -9 deg and +50 RPM and kept it for ~15 shots from both cells
-     * at 26-36 in (2300 RPM, 29 deg = the medium shot). So the real offset was about 22 deg, not
-     * 13: every row below is the 12-10 recording -22 deg, +50 RPM.
+     * Not in the table: red's 25 deg / 2345 at 42.6 in (shot 49), likely valid but a different
+     * angle/speed pairing; rows are blended, so they must follow one pattern (hood low, speed
+     * rising with distance). The 12-10 table is gone: the gear re-install moved every angle.
      */
     private static final double[][] BUILT_IN = {
-            {33.6, 29, 2300},   // shot 26, audience cell (recorded 51 deg, 2250)
-            {35.5, 29, 2270},   // shot 162, scoring cell (recorded 51, 2220; camera lost the cell; robot still, last reading 2 s before)
-            {37.8, 29, 2300},   // shot 36, audience cell (recorded 51, 2250; camera lost the cell; robot still, last reading 1 s before)
-            {37.9, 29, 2295},   // shots 182 and 183, scoring cell (recorded 51, 2245)
-            {45.0, 30, 2350},   // shot 68, audience cell (recorded 52, 2300)
-            {64.9, 38, 2250},   // shot 118, scoring cell (recorded 60, 2200)
+            {30.5, 25, 2285},   // blue shot 21 (27 deg / 2275, scoring cell, saved)
+            {32.4, 25, 2285},   // red shot 75 (23 / 2295, audience); blue 27 / 2275, 12 shots at 32.5
+            {34.5, 25, 2285},   // blue shot 55 (27 / 2275, scoring cell, saved)
+            {36.8, 25, 2295},   // red shots 110-125 (23 / 2295, both cells, 36.4-36.8 in)
+            {45.6, 22, 2320},   // red shot 159, scoring cell. 22 deg / 2320: 34 shots at 42-62 in
+            {50.5, 20, 2425},   // blue shots 120-152, scoring cell, 20 deg / 2425-2450: camera saw
+                                // the cell for 5 of 33 shots, 50.0-51.2 in (saves rejected: light)
+            {57.0, 17, 2395},   // red shot 57, audience cell. 17 deg = the hood's bottom end stop
     };
     private static final int HOOD = 1, RPM = 2;
 
