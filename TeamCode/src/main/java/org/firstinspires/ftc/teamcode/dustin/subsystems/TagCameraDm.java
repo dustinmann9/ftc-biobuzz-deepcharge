@@ -91,12 +91,13 @@ public class TagCameraDm implements SubsystemDm {
     public static int MAX_RESTARTS = 2;
 
     // Where the lens is on the robot, with the shooter side as the front. Robot is 18 x 18 in.
-    // Measured 2026-11-16 (temporary mount): camera 3.5-5.5 in from the left edge, its front face
-    // 4.5 in back from the front edge, 14 in above the floor. Live-editable in Panels.
-    /** Lens ahead of the robot's center, inches (9 - 4.5). */
-    public static double CAMERA_FORWARD_IN = 4.5;
-    /** Lens left of the robot's center, inches (9 - 4.5, the middle of 3.5-5.5). */
-    public static double CAMERA_LEFT_IN = 4.5;
+    // Measured 2026-12-11 (camera moved in line with the shooter): 6 in back from the front
+    // (shooter) edge, 7 in from the right edge, 14 in above the floor. Live-editable in Panels.
+    // (Before, 2026-11-16: forward 4.5, left 4.5.)
+    /** Lens ahead of the robot's center, inches (9 - 6). */
+    public static double CAMERA_FORWARD_IN = 3;
+    /** Lens left of the robot's center, inches; negative = right (7 in from the right edge: 7 - 9). */
+    public static double CAMERA_LEFT_IN = -2;
     /** Lens above the floor, inches. */
     public static double CAMERA_HEIGHT_IN = 14;
     /**

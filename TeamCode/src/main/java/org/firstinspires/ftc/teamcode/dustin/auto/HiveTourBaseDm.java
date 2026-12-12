@@ -26,6 +26,7 @@ import org.firstinspires.ftc.teamcode.dustin.vision.HiveStateDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.HiveStateDm.Alliance;
 import org.firstinspires.ftc.teamcode.dustin.vision.ShotPresetsDm;
 import org.firstinspires.ftc.teamcode.dustin.vision.ShotTableDm;
+import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
@@ -74,7 +75,8 @@ import static com.pedropathing.api.Paths.line;
  *          Wait until the flywheel is within READY_RPM and the hood has settled, at most
  *          READY_TIMEOUT_MS.
  *   FEED   for FEED_MS, transportRight runs while the flywheel is at speed
- *          (ShooterDm.readyToFeed()). Balls are counted from the flywheel's dips.
+ *          (ShooterDm.feedAllowed(): waits at most FEED_WAIT_TIMEOUT_MS). Balls are counted
+ *          from the flywheel's dips.
  *   TIP    our HIVE's up CELL changing from the start of feeding to TIP_WINDOW_MS after = a
  *          ball landed: the VOLLEY row says tipped, when, and after how many balls.
  * Every ball is logged with BOTH measures, the camera's and odometry's, whichever was used, so
@@ -487,7 +489,8 @@ public abstract class HiveTourBaseDm extends OpMode {
             shooter.setSpinning(true);
         }
         recorder.setPhase("RUN");
-        recorder.event(title() + " start, " + (red ? "RED" : "BLUE"));
+        recorder.event(title() + " start, " + (red ? "RED" : "BLUE")
+                + (shooting() && USE_SHOT_TABLE ? ", shot table " + shotTable.source() : ""));
         nextTask();
     }
 
@@ -826,12 +829,14 @@ public abstract class HiveTourBaseDm extends OpMode {
                 double feedMs = volley.number == 1 && at == Place.START ? PRELOAD_FEED_MS : FEED_MS;
                 if (phaseTimer.milliseconds() > feedMs) {
                     feed(false);
+                    shooter.feedAllowed(false);   // ends the wait, so the next volley's starts fresh
                     volleyClosesAtMs = nowMs();
                     volley.feedEndMs = volleyClosesAtMs;
                     phase = Phase.DONE;
                 } else {
-                    // Like Square in the TeleOp: each ball waits for the flywheel to recover.
-                    feed(shooter.readyToFeed());
+                    // Like Square in the TeleOp: each ball waits for the flywheel to recover,
+                    // at most ShooterDm.FEED_WAIT_TIMEOUT_MS.
+                    feed(shooter.feedAllowed(true));
                 }
                 break;
             default:
@@ -859,11 +864,13 @@ public abstract class HiveTourBaseDm extends OpMode {
             bearings.remove(0);
             yaws.remove(0);
         }
-        aimedFrames = Math.abs(seen.bearingDeg) < AIM_TOLERANCE_DEG ? aimedFrames + 1 : 0;
+        // Aim the shooter, not the robot's center (TargetTrackerDm.SHOOTER_LEFT_IN).
+        double turn = seen.bearingDeg - TargetTrackerDm.aimedBearingDeg(seen.rangeIn);
+        aimedFrames = Math.abs(turn) < AIM_TOLERANCE_DEG ? aimedFrames + 1 : 0;
         if (aimedFrames >= AIM_FRAMES) {
             return true;
         }
-        double want = Math.toDegrees(follower.pose().heading()) + seen.bearingDeg;
+        double want = Math.toDegrees(follower.pose().heading()) + turn;
         if (holdFacing(want) != want) {
             volley.aimNote = "aim limited to " + aimMaxDeg + " deg from planned";
         }
@@ -879,9 +886,11 @@ public abstract class HiveTourBaseDm extends OpMode {
             return true;
         }
         Pose now = follower.pose();
-        double toCell = Math.toDegrees(Math.atan2(spot[1] - now.y(), spot[0] - now.x()));
-        double held = holdFacing(toCell);
         volley.distanceIn = Math.hypot(spot[0] - now.x(), spot[1] - now.y());
+        // Aim the shooter, not the robot's center (TargetTrackerDm.SHOOTER_LEFT_IN).
+        double toCell = Math.toDegrees(Math.atan2(spot[1] - now.y(), spot[0] - now.x()))
+                - TargetTrackerDm.aimedBearingDeg(volley.distanceIn);
+        double held = holdFacing(toCell);
         volley.distanceFrom = "odometry, cell spot " + cellSpots.source(volley.cell);
         if (held != toCell) {
             volley.aimNote = "aim limited to " + aimMaxDeg + " deg from planned";

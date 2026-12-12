@@ -300,8 +300,28 @@ public class AimingDm {
                 targetHoodDeg(drive), hoodTrimDeg, rpmTrim == 0 && hoodTrimDeg == 0 ? "" : "   Circle = reset"));
     }
 
+    /**
+     * Simpler lights for the Shooting Test, which sets the flywheel and hood by hand: they show
+     * only what the camera sees. SHOT light: RED = camera not working; YELLOW = working, but the
+     * target CELL's tags aren't in view (or too few of them); GREEN = in view, and its distance
+     * is within the shot table's range (ShotTableDm.isInRange()). HIVE light as in updateLights().
+     */
+    public void updateTestLights() {
+        AprilTagClusterDetection cluster = camera.working() ? camera.cluster(cell) : null;
+        TagCameraDm.FromRobot seen = cluster == null || cluster.percentClusterFound < TargetTrackerDm.MIN_CLUSTER_PCT
+                ? null : TagCameraDm.fromRobot(cluster);
+        Color shot = !camera.working() ? Color.RED
+                : seen != null && shotTable.isInRange(seen.rangeIn, Double.NaN) ? Color.GREEN : Color.YELLOW;
+        boolean target = tracker.hasTarget();
+        lights.setHive(!target ? Color.OFF : cell == alliance.scoring ? Color.ORANGE : Color.AZURE,
+                target && cell != hive.up(alliance));
+        lights.setShot(shot, false);
+        lights.update();
+    }
+
     /** All the vision sections of the dashboard. */
     public void report(DashboardDm dashboard, DriveTrainDm drive) {
+        dashboard.addData("Shot table", shotTable.source());
         lights.report(dashboard);
         hive.report(dashboard, alliance);
         reportTarget(dashboard);

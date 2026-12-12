@@ -70,8 +70,9 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  *   Square (hold)     shoot: turns the flywheel on (it stays on until Cross) and runs
  *                     transportRight into it; also switches intake + transportLeft on if they
  *                     were off (they stay on until right bumper). transportRight runs only
- *                     while the flywheel is at speed (ShooterDm.readyToFeed()): holding Square
- *                     shoots one ball, waits for the wheel to recover, shoots the next.
+ *                     while the flywheel is at speed (ShooterDm.feedAllowed()): holding Square
+ *                     shoots one ball, waits for the wheel to recover (at most
+ *                     FEED_WAIT_TIMEOUT_MS, 750 ms), shoots the next.
  *   Triangle (hold)   flower gate down (FlowerGate.ROTATED_POSITION); let go = up
  *   D-pad Right/Left  flywheel +/- RPM_STEP (25 RPM) on top of the shot table
  *   D-pad Up/Down     hood +/- HOOD_STEP_DEG (1 deg) on top of the shot table, hold to repeat
@@ -356,9 +357,10 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             intakeOn.setOn(true);
         }
 
-        // Held Square feeds only while the flywheel is at speed (ShooterDm.readyToFeed()): after
-        // each ball the feed waits for the wheel to recover, even with Square still held.
-        boolean feeding = shoot.down() && shooter.readyToFeed();
+        // Held Square feeds only while the flywheel is at speed (ShooterDm.feedAllowed()): after
+        // each ball the feed waits for the wheel to recover, even with Square still held, at
+        // most ShooterDm.FEED_WAIT_TIMEOUT_MS.
+        boolean feeding = shooter.feedAllowed(shoot.down());
 
         if (eject.down()) {
             // Unjam wins and lasts only while held; the toggle is left alone, so letting go

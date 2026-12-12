@@ -96,6 +96,23 @@ public class TargetTrackerDm {
     public static double AIM_TOLERANCE_DEG = 1.5;
     /** Aim this many degrees LEFT of the CELL's center, to correct shots landing right. */
     public static double AIM_TRIM_DEG = 0;
+    /**
+     * Where the shooter is, left of the robot's center, inches; negative = right. Aiming points
+     * the SHOOTER (whose line of fire is parallel to the robot's heading) at the CELL, not the
+     * robot's center. 2026-12-11: in line with the camera, 7 in from the right edge (7 - 9).
+     */
+    public static double SHOOTER_LEFT_IN = -2;
+
+    /**
+     * The CELL's bearing from the robot's center when the shooter is aimed at it, degrees
+     * (+ = left): asin(SHOOTER_LEFT_IN / distance). 0 if the distance is unknown or too small.
+     */
+    public static double aimedBearingDeg(double rangeIn) {
+        if (Double.isNaN(rangeIn) || rangeIn <= Math.abs(SHOOTER_LEFT_IN)) {
+            return 0;
+        }
+        return Math.toDegrees(Math.asin(SHOOTER_LEFT_IN / rangeIn));
+    }
     /** Camera first (true), or always from odometry (false, the old behavior), for comparing. */
     public static boolean CAMERA_AIM = true;
     /** A sighting older than this isn't used to aim directly; odometry takes over. ms. */
@@ -379,17 +396,20 @@ public class TargetTrackerDm {
         return known ? Math.hypot(targetX - pose.x(), targetY - pose.y()) : Double.NaN;
     }
 
-    /** How far to turn to face the CELL, degrees, + = left. NaN without a target. */
+    /** How far to turn to aim the shooter at the CELL, degrees, + = left. NaN without a target. */
     public double aimErrorDeg(Pose pose) {
         if (!known) {
             return Double.NaN;
         }
+        // The shooter is off the robot's center: aimed, the CELL is off-center by this much.
+        double shooterDeg = aimedBearingDeg(distanceIn(pose));
         if (aimSource().equals("CAMERA")) {
             // The camera's bearing when the frame was taken, minus how far we've turned since.
             double turnedSince = Math.toDegrees(wrap(pose.heading() - headingAtFrame));
-            return Math.toDegrees(wrap(Math.toRadians(cameraBearingDeg - turnedSince + AIM_TRIM_DEG)));
+            return Math.toDegrees(wrap(Math.toRadians(cameraBearingDeg - turnedSince + AIM_TRIM_DEG - shooterDeg)));
         }
-        double toTarget = Math.atan2(targetY - pose.y(), targetX - pose.x()) + Math.toRadians(AIM_TRIM_DEG);
+        double toTarget = Math.atan2(targetY - pose.y(), targetX - pose.x())
+                + Math.toRadians(AIM_TRIM_DEG - shooterDeg);
         return Math.toDegrees(wrap(toTarget - pose.heading()));
     }
 

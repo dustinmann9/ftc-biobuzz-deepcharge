@@ -60,7 +60,8 @@ hive by hand.
    back to the saved preset nearest the distance (no distance or no presets: the fallback numbers).
 3. **Wait** for the flywheel (within 50 RPM) and the hood, at most 3 s.
 4. **Feed** for 2.5 s (3 s for the preloads), transportRight running only while the flywheel is
-   at speed (`ShooterDm.readyToFeed()`, as Square in the TeleOp). Balls are counted from the
+   at speed (`ShooterDm.feedAllowed()`, as Square in the TeleOp; it waits at most 750 ms,
+   `FEED_WAIT_TIMEOUT_MS`). Balls are counted from the
    flywheel's dips.
 5. **Tip:** if our hive's up cell changes from the start of feeding until `TIP_WINDOW_MS` (3 s)
    after it stops, a ball landed: the volley counts as TIPPED.

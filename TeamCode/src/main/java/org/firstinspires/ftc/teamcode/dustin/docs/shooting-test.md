@@ -28,7 +28,7 @@ at, which cell is up and how recently it was seen.
 | Right stick X | Turn |
 | L1 (hold) | Lock onto the cell: camera first, odometry when it's out of view |
 | Left stick click | Intake + transportLeft on / off (balls come in and wait) |
-| Square [x] (hold) | Feed: transportRight carries balls into the flywheel (intake on too), only while the flywheel is within `ShooterDm.FEED_RPM_TOLERANCE` (30 RPM) of its target; it waits after each ball for the wheel to recover |
+| Square [x] (hold) | Feed: transportRight carries balls into the flywheel (intake on too), only while the flywheel is within `ShooterDm.FEED_RPM_TOLERANCE` (30 RPM) of its target; it waits after each ball for the wheel to recover, at most 750 ms (`ShooterDm.FEED_WAIT_TIMEOUT_MS`) |
 | Right stick click | Flywheel on / off |
 | D-pad Up / Down | Hood angle up / down 1 degree (hold to repeat). The first press after PLAY moves the hood to `START_ANGLE_DEG` |
 | D-pad Right / Left | Flywheel speed up / down 25 RPM. **INIT only:** alliance RED / BLUE |

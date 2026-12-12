@@ -110,6 +110,13 @@ public class ShooterDm implements SubsystemDm {
      * SHOT light.
      */
     public static double FEED_RPM_TOLERANCE = 30;
+    /**
+     * The feed waits at most this long for the flywheel, ms, counted from the shoot button (or
+     * the auto's feed) starting and again from each ball: then it feeds anyway. So a wheel that
+     * can't reach its target (low battery, target set too high) slows shooting down but never
+     * stops it. 0 = never wait.
+     */
+    public static double FEED_WAIT_TIMEOUT_MS = 750;
 
     /** false = no gate fitted (the transport alone feeds the wheels). */
     public static boolean USE_GATE = false;
@@ -125,6 +132,13 @@ public class ShooterDm implements SubsystemDm {
     private boolean spinning = false;
     private boolean fireRequested = false;
     private boolean gateTestOpen = false;
+    // feedAllowed(): waiting for the wheel, and whether the wait has timed out.
+    private final ElapsedTime feedWaitTimer = new ElapsedTime();
+    private boolean feedWaiting = false;
+    private boolean feedForced = false;
+    private boolean lastFeedDip = false;
+    private int feedForcedCount = 0;
+    private boolean reachedSpeed = false;   // within FEED_RPM_TOLERANCE once since the wheel was turned on
 
     private double power = 0;
     private double integral = 0;   // RPM-seconds of error
@@ -318,6 +332,39 @@ public class ShooterDm implements SubsystemDm {
                 && TARGET_RPM - measuredRpm < DIP_RPM;
     }
 
+    /**
+     * Should the feed run this loop? Call once per loop with whether feeding is wanted (shoot
+     * button held, auto feeding). True when readyToFeed(), or when it has waited
+     * FEED_WAIT_TIMEOUT_MS since feeding was first wanted or since the last ball's dip began.
+     * No timeout while spinning up: until the wheel has reached speed once since it was turned
+     * on, the feed waits for it (a ball into a half-speed wheel is wasted).
+     */
+    public boolean feedAllowed(boolean wanted) {
+        boolean dip = !noWheel() && spinning && TARGET_RPM - measuredRpm >= DIP_RPM;
+        boolean newDip = dip && !lastFeedDip;
+        lastFeedDip = dip;
+        if (!wanted) {
+            feedWaiting = false;
+            feedForced = false;
+            return false;
+        }
+        if (readyToFeed()) {
+            feedWaiting = false;
+            feedForced = false;
+            return true;
+        }
+        if (!feedWaiting || newDip || !reachedSpeed) {   // first loop held, a ball just hit the wheel, or still spinning up
+            feedWaiting = true;
+            feedWaitTimer.reset();
+        }
+        boolean forced = feedWaitTimer.milliseconds() >= FEED_WAIT_TIMEOUT_MS;
+        if (forced && !feedForced) {
+            feedForcedCount++;
+        }
+        feedForced = forced;
+        return forced;
+    }
+
     /** True while a piece should go into the wheel: gate open, transport feeding. */
     public boolean isFiring() {
         return fireRequested && spinning && atSpeed();
@@ -341,6 +388,11 @@ public class ShooterDm implements SubsystemDm {
 
         measuredRpm = readRpm();
         averageTicks();
+        if (!spinning || encoderFault) {
+            reachedSpeed = false;
+        } else if (noWheel() || Math.abs(avgRpm - TARGET_RPM) <= FEED_RPM_TOLERANCE) {
+            reachedSpeed = true;
+        }
         double rpm = measuredRpm;
         double dt = Math.min(loopTimer.seconds(), 0.1);
         loopTimer.reset();
@@ -445,7 +497,11 @@ public class ShooterDm implements SubsystemDm {
         dashboard.addData("REVERSED (used at INIT)", reversedUsed);
         dashboard.addData("Ready to fire", atSpeed());
         dashboard.addData("Feed", !FEED_ONLY_AT_SPEED ? "any speed (FEED_ONLY_AT_SPEED off)"
-                : readyToFeed() ? "allowed" : "HELD: flywheel not within " + Math.round(FEED_RPM_TOLERANCE) + " RPM");
+                : readyToFeed() ? "allowed" : feedForced ? "FORCED: waited " + Math.round(FEED_WAIT_TIMEOUT_MS) + " ms"
+                : "HELD: flywheel not within " + Math.round(FEED_RPM_TOLERANCE) + " RPM");
+        if (feedForcedCount > 0) {
+            dashboard.addData("Feed timeouts", feedForcedCount + " (fed without the flywheel at speed)");
+        }
         if (USE_GATE) {
             dashboard.addData("Gate", gate == null ? "--" : isGateOpen() ? "FEEDING" : "STOPPED");
         }
@@ -475,6 +531,7 @@ public class ShooterDm implements SubsystemDm {
         }
         recorder.put("shooter_fire_requested", fireRequested);
         recorder.put("shooter_ready_to_feed", readyToFeed());
+        recorder.put("shooter_feed_forced", feedForced);
         recorder.put("gate_override", gateTestOpen);
         recorder.put("gate_open", gateOpen);
     }

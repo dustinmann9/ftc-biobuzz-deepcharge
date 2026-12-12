@@ -222,6 +222,7 @@ public class ShootingTestDm extends LinearOpMode {
             adjustSettings(false);
             guard.run("drive", drive::update);
             guard.run("camera", () -> aiming.update(drive));
+            guard.run("lights", aiming::updateTestLights);
             dashboard.addLine("Shooting Test: " + aiming.alliance() + " (D-pad Left = BLUE, Right = RED)."
                     + " Robot at that start, against the wall facing the HIVE, still. PLAY.");
             dashboard.addLine("Shot presets: " + presets.loadResult());
@@ -245,6 +246,7 @@ public class ShootingTestDm extends LinearOpMode {
             readGamepad();
             adjustSettings(true);
             guard.run("camera", () -> aiming.update(drive));
+            guard.run("lights", aiming::updateTestLights);
             guard.run("presets", this::autoApply);
             guard.run("drive", this::updateDriving);
             guard.run("drive", drive::update);
@@ -343,8 +345,9 @@ public class ShootingTestDm extends LinearOpMode {
             shooter.setSpinning(!shooter.isSpinning());
             recorder.event(shooter.isSpinning() ? "flywheel on" : "flywheel off");
         }
-        // Held Square feeds only while the flywheel is at speed (ShooterDm.readyToFeed()).
-        boolean feeding = feed.down() && shooter.readyToFeed();
+        // Held Square feeds only while the flywheel is at speed, waiting at most
+        // ShooterDm.FEED_WAIT_TIMEOUT_MS (ShooterDm.feedAllowed()).
+        boolean feeding = shooter.feedAllowed(feed.down());
         intake.setState(intakeOn.isOn() ? IntakeDm.State.INTAKE : IntakeDm.State.OFF);
         transport.setSides(intakeOn.isOn() ? TransportDm.State.FEED : TransportDm.State.OFF,
                 feeding ? TransportDm.State.FEED : TransportDm.State.OFF);
