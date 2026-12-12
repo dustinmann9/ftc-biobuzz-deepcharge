@@ -5,6 +5,8 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.drive.DriveTrain;
+import org.firstinspires.ftc.teamcode.dustin.auto.AutoShotDm;
+import org.firstinspires.ftc.teamcode.dustin.subsystems.HoodDm;
 import org.firstinspires.ftc.teamcode.lib.Button;
 import org.firstinspires.ftc.teamcode.lib.Dashboard;
 import org.firstinspires.ftc.teamcode.subsystems.FlowerGate;
@@ -57,6 +59,8 @@ public abstract class BioBuzzTeleOpBase extends LinearOpMode {
     private Intake intake;
     private Transport transport;
     private Shooter shooter;
+    private HoodDm hood;
+    private double rpmBefore, kvBefore, kiBefore;
     private FlowerGate flowerGate;
 
     /** Field heading that counts as "away from the driver". Set at start and by button A. */
@@ -87,6 +91,7 @@ public abstract class BioBuzzTeleOpBase extends LinearOpMode {
         intake = new Intake(hardwareMap);
         transport = new Transport(hardwareMap);
         shooter = new Shooter(hardwareMap);
+        hood = new HoodDm(hardwareMap);
         flowerGate = new FlowerGate(hardwareMap);
 
         // INIT: keep the sensors running so heading/pose are live before PLAY.
@@ -102,6 +107,15 @@ public abstract class BioBuzzTeleOpBase extends LinearOpMode {
 
         driverForwardHeading = drive.heading();
 
+        // The standard shot: the flywheel controller the autos use (it reaches its target; the
+        // old defaults fell short) and the hood at STANDARD_HOOD_DEG. Restored at the end.
+        rpmBefore = Shooter.TARGET_RPM;
+        kvBefore = Shooter.KV;
+        kiBefore = Shooter.KI;
+        Shooter.KV = AutoShotDm.AUTO_KV;
+        Shooter.KI = AutoShotDm.AUTO_KI;
+        hood.enable();
+
         while (opModeIsActive()) {
             readGamepad();
             updateDriving();
@@ -115,6 +129,10 @@ public abstract class BioBuzzTeleOpBase extends LinearOpMode {
         transport.stop();
         shooter.stop();
         flowerGate.stop();
+        Shooter.TARGET_RPM = rpmBefore;
+        Shooter.KV = kvBefore;
+        Shooter.KI = kiBefore;
+        hood.stop();
     }
 
     /** Reads the gamepads once, so everything below sees the same thing. */
@@ -202,7 +220,10 @@ public abstract class BioBuzzTeleOpBase extends LinearOpMode {
 
         intake.update();
         transport.update();
+        Shooter.TARGET_RPM = DriverSettings.STANDARD_RPM;
+        hood.goToPosition(HoodDm.positionFor(DriverSettings.STANDARD_HOOD_DEG));
         shooter.update();
+        hood.update();
         flowerGate.update();
     }
 
@@ -216,6 +237,9 @@ public abstract class BioBuzzTeleOpBase extends LinearOpMode {
         intake.report(dashboard);
         transport.report(dashboard);
         shooter.report(dashboard);
+        dashboard.addData("Standard shot", String.format("%.0f RPM, hood %.0f deg (servo %.3f%s)",
+                DriverSettings.STANDARD_RPM, DriverSettings.STANDARD_HOOD_DEG, hood.position(),
+                hood.present() ? "" : ", HOOD SERVO MISSING"));
         flowerGate.report(dashboard);
 
         dashboard.update();

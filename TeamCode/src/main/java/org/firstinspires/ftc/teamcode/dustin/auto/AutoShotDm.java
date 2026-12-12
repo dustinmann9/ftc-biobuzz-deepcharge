@@ -72,8 +72,11 @@ public class AutoShotDm {
     public static double PRELOAD_QUIET_MS = 2500;
     /** ... or after this long whatever happens, ms. */
     public static double MAX_VOLLEY_MS = 6000;
-    /** Intake power while shooting (the autos pick up at a gentler INTAKE_POWER). */
-    public static double SHOOT_INTAKE_POWER = 1.0;
+    /**
+     * Intake power while shooting, the same as picking up (0.55): at 1.0 the intake brings balls
+     * in faster than the servo transport takes them and they pop out (team, 2026-12-12).
+     */
+    public static double SHOOT_INTAKE_POWER = 0.55;   // was 1.0 (2026-12-11)
     /** Before feeding, the flywheel must be this close to its target (from below), RPM. */
     public static double READY_RPM = 40;
     /** Feed anyway if the flywheel hasn't reached READY_RPM after this long, ms. */
