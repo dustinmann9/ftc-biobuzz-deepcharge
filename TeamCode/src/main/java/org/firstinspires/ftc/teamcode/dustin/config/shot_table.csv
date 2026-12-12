@@ -1,0 +1,18 @@
+# Shot table TWEAKS (vision/ShotTableDm). The table itself is in the code (ShotTableDm.BUILT_IN);
+# this file only changes it. The robot reads /sdcard/FIRST/dustin/shot_table.csv at every INIT.
+#
+#   rpm_offset, 25        every row 25 RPM faster (negative = slower)
+#   hood_offset, -1       every row's hood 1 deg lower
+#   40.0, 52, 2280        a shot (distance in, hood deg, rpm): replaces the built-in row within
+#                         0.5 in of that distance, or adds a new one
+#
+# Lines starting with # are skipped. A line that can't be read makes the robot ignore the whole
+# file; the dashboard's "Shot table" line says what was loaded, or why not.
+#
+# Send to the robot, then INIT again:
+#   adb push shot_table.csv /sdcard/FIRST/dustin/shot_table.csv
+# Back to the built-in table:
+#   adb shell rm /sdcard/FIRST/dustin/shot_table.csv
+
+rpm_offset, 0
+hood_offset, 0
