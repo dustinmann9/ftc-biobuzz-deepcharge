@@ -90,7 +90,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
  * All values are live-editable in Panels (Configurables > BiobuzzRedFlowerShootAtFlower), read at PLAY.
  */
 @Configurable
-@Autonomous(name = "Biobuzz Red Flower - Shoot at Flower (test)", group = "Autonomous")
+@Autonomous(name = "1 RED MAIN - Flower Shoot", group = "Autonomous")
 public class BiobuzzRedFlowerShootAtFlower extends OpMode {
 
     /** Where the robot is placed (same as BiobuzzRedAuto). */
@@ -180,6 +180,8 @@ public class BiobuzzRedFlowerShootAtFlower extends OpMode {
     public static boolean FEED_ON_ARRIVAL = true;
     /** true: the intake stops once off the first flower (step 8) and restarts when feeding at SHOOT. */
     public static boolean INTAKE_OFF_AFTER_FLOWER_1 = true;
+    /** true: transportLeft also stops once off the first flower (right side keeps holding); feed() restarts it at SHOOT. */
+    public static boolean TRANSPORT_LEFT_OFF_AFTER_FLOWER_1 = true;
 
     /** Intake power during this auto (TeleOp uses Intake.INTAKE_POWER). */
     public static double INTAKE_POWER = 0.55;   // 0.6 was too fast (club, 2026-12-05)
@@ -353,6 +355,10 @@ public class BiobuzzRedFlowerShootAtFlower extends OpMode {
                     if (INTAKE_OFF_AFTER_FLOWER_1) {
                         intake.setState(Intake.State.OFF);   // it spat the last ball out on the way (2026-12-11)
                         LogDm.info("auto: intake off after flower 1, until the shooting spot");
+                    }
+                    if (TRANSPORT_LEFT_OFF_AFTER_FLOWER_1) {
+                        transport.setSides(Transport.State.OFF, Transport.State.HOLD);   // the flywheel shot a ball off while crossing (2026-12-11 21:02, 21:39)
+                        LogDm.info("auto: transportLeft off after flower 1, until the shooting spot");
                     }
                     step = "flower servo to " + FLOWER_REST_POSITION;
                 }),
