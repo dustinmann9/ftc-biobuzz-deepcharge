@@ -141,7 +141,7 @@ public class BlueFarShootAuto extends OpMode {
                     shooter.setSpinning(false);
                     step = "driving to the flower";
                 }),
-                race(follow(follower, toFlower), stall.watch(() -> step)),   // leaves the flower spot if stuck
+                stall.drive(follow(follower, toFlower), 30000, () -> step),   // leaves the flower spot if stuck; logs how it ended
                 instant(() -> step = "turning 180 and holding"),
                 hold(follower, endTurned)
         ));

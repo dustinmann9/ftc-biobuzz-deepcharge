@@ -29,6 +29,11 @@ public class Transport implements Subsystem {
     public static double FEED_POWER = 1.0;
     public static double REVERSE_POWER = -1.0;
     /**
+     * HOLD: a gentle push backwards, so balls wait in the transport instead of creeping into a
+     * spinning flywheel (the autos' right side while picking up at a flower). Only the autos use it.
+     */
+    public static double HOLD_POWER = -0.15;
+    /**
      * true = also run while the intake is on, carrying balls up to the closed shooter gate,
      * where they wait. Right for a robot WITH a gate.
      * false = only run while firing (and ejecting). Use this if there is NO gate, otherwise
@@ -36,7 +41,7 @@ public class Transport implements Subsystem {
      */
     public static boolean RUN_WITH_INTAKE = false;   // this robot has no gate
 
-    public enum State { OFF, FEED, REVERSE }
+    public enum State { OFF, FEED, REVERSE, HOLD }
 
     private final CRServo left;
     private final CRServo right;
@@ -121,6 +126,7 @@ public class Transport implements Subsystem {
         switch (state) {
             case FEED:    return FEED_POWER;
             case REVERSE: return REVERSE_POWER;
+            case HOLD:    return HOLD_POWER;
             default:      return 0;
         }
     }

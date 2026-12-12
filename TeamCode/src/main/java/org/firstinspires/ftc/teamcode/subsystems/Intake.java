@@ -85,6 +85,11 @@ public class Intake implements Subsystem {
     }
 
     /** Run INTAKE at this power instead of INTAKE_POWER (autos use a gentler speed). */
+    /** The power INTAKE runs at now (NaN = INTAKE_POWER). */
+    public double getIntakePower() {
+        return intakePower;
+    }
+
     public void setIntakePower(double power) {
         this.intakePower = power;
     }

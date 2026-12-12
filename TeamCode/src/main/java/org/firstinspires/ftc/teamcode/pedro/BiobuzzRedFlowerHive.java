@@ -376,7 +376,7 @@ public class BiobuzzRedFlowerHive extends OpMode {
     private void pickUp() {
         closeVolley();
         intake.setState(Intake.State.INTAKE);
-        transport.setSides(Transport.State.FEED, Transport.State.OFF);
+        transport.setSides(Transport.State.FEED, Transport.State.HOLD);   // right side holds the balls back (they crept into the flywheel at the flowers)
     }
 
     /** Shoot: transportRight joins in and carries the balls into the (spinning) flywheel. */
@@ -605,7 +605,7 @@ public class BiobuzzRedFlowerHive extends OpMode {
 
     /** Follows a path, but moves on after PATH_TIMEOUT_MS even if the end is never reached. */
     private Command driveWithTimeout(Path path) {
-        return race(follow(follower, path), waitMs(PATH_TIMEOUT_MS), stall.watch(() -> step));
+        return stall.drive(follow(follower, path), PATH_TIMEOUT_MS, () -> step);
     }
 
     @Override

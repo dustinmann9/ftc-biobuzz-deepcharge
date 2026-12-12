@@ -52,7 +52,7 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
  * READY_RPM of its target first, at most SPIN_UP_TIMEOUT_MS), then volley(...) in place of a
  * fixed waitMs(SHOOT_MS). Each ball through the flywheel is counted from the dip in its speed
  * (ShotDetectorDm, the same detector the Tour autos use). It waits until SHOTS_PER_VOLLEY balls
- * are counted, or PRELOAD_TIMEOUT_MS / LOAD_TIMEOUT_MS. With ejectIfShort (a pick-up follows)
+ * are counted, no ball for QUIET_MS, or MAX_VOLLEY_MS (intake at SHOOT_INTAKE_POWER meanwhile). With ejectIfShort (a pick-up follows)
  * and fewer balls counted, the intake and transport run backwards for EJECT_MS while the auto
  * drives on to the pick-up (an override in Intake/Transport; the auto's own settings take over
  * when it ends). Logged: each spin-up, ball, volley, and the eject's start and end with the
@@ -63,10 +63,17 @@ public class AutoShotDm {
 
     /** Balls in a full volley. */
     public static int SHOTS_PER_VOLLEY = 4;
-    /** Give up waiting for SHOTS_PER_VOLLEY after this long (preloads), ms. */
-    public static double PRELOAD_TIMEOUT_MS = 4000;
-    /** The same for a load picked up during the auto (its balls are all through within ~2 s), ms. */
-    public static double LOAD_TIMEOUT_MS = 2000;
+    /**
+     * A volley ends when no new ball has come for this long (since the last ball, or the start),
+     * ms. 2026-12-11 20:02: the transport brought balls 1.3-2 s apart; a fixed 2 s cut them off.
+     */
+    public static double QUIET_MS = 1600;   // 2026-12-11 21:02: balls came up to 1.5 s apart; 2 s left the robot sitting
+    /** The same for the preload volley, ms: its balls come up to 2 s apart (2026-12-11: the 4th often never came within 1.6 s). */
+    public static double PRELOAD_QUIET_MS = 2500;
+    /** ... or after this long whatever happens, ms. */
+    public static double MAX_VOLLEY_MS = 6000;
+    /** Intake power while shooting (the autos pick up at a gentler INTAKE_POWER). */
+    public static double SHOOT_INTAKE_POWER = 1.0;
     /** Before feeding, the flywheel must be this close to its target (from below), RPM. */
     public static double READY_RPM = 40;
     /** Feed anyway if the flywheel hasn't reached READY_RPM after this long, ms. */
@@ -104,6 +111,9 @@ public class AutoShotDm {
     private final ShotDetectorDm detector = new ShotDetectorDm();
     private final ArrayDeque<long[]> ticks = new ArrayDeque<>();   // {nanos, encoder position}
     private int volleyStartCount;
+    private long lastBallNanos;
+    private boolean inVolley;
+    private double intakePowerBefore = Double.NaN;
     private long volleyStartNanos;
     private long ejectStartNanos;
     private boolean ejecting;
@@ -123,20 +133,40 @@ public class AutoShotDm {
 
     /** Flywheel and hood for a shot from the spot at this x. Call before the spin-up. */
     public void aim(double spotX) {
+        aimAt(distanceFromX(spotX), String.format("x %.0f", spotX));
+    }
+
+    /**
+     * The cell a spot at this x shoots at, straight on, at this y: {x, y} in Raj's frame. From the
+     * same model as distanceFromX (the cell face CELL_FROM_CENTER_IN from the field's middle, on
+     * the spot's side).
+     */
+    public static double[] cellFacing(double spotX, double spotY) {
+        double side = Math.signum(spotX - FIELD_CENTER_X);
+        return new double[] {FIELD_CENTER_X + side * CELL_FROM_CENTER_IN, spotY};
+    }
+
+    /** Flywheel and hood for a shot from this distance to the cell. label says where, for the log. */
+    public void aimAt(double distanceIn, String label) {
+        aimAt(distanceIn, label, 0, 0);
+    }
+
+    /** The same, then hoodTrimDeg added to the table's hood angle and rpmTrim to its speed. */
+    public void aimAt(double distanceIn, String label, double hoodTrimDeg, double rpmTrim) {
         if (!USE_SHOT_TABLE) {
             last = String.format("shot table off: %.0f RPM, hood not moved", Shooter.TARGET_RPM);
             LogDm.info("auto shot: %s", last);
             return;
         }
-        double distanceIn = distanceFromX(spotX);
-        double hoodDeg = table.hoodAngleDeg(distanceIn);
-        Shooter.TARGET_RPM = table.targetRpm(distanceIn);
+        double hoodDeg = table.hoodAngleDeg(distanceIn) + hoodTrimDeg;
+        Shooter.TARGET_RPM = table.targetRpm(distanceIn) + rpmTrim;
         Shooter.KV = AUTO_KV;
         Shooter.KI = AUTO_KI;
         hood.enable();
         hood.goToPosition(HoodDm.positionFor(hoodDeg));
-        last = String.format("x %.0f -> %.0f in: %.0f RPM (KV %.6f, KI %.4f), hood %.0f deg (servo %.3f)%s",
-                spotX, distanceIn, Shooter.TARGET_RPM, Shooter.KV, Shooter.KI, hoodDeg, hood.position(),
+        last = String.format("%s -> %.0f in: %.0f RPM (KV %.6f, KI %.4f), hood %.0f deg (servo %.3f)%s%s",
+                label, distanceIn, Shooter.TARGET_RPM, Shooter.KV, Shooter.KI, hoodDeg, hood.position(),
+                hoodTrimDeg == 0 && rpmTrim == 0 ? "" : String.format(" [trim %+.0f deg, %+.0f RPM]", hoodTrimDeg, rpmTrim),
                 table.isInRange(distanceIn, Double.NaN) ? "" : " OUT OF TABLE RANGE");
         LogDm.info("auto shot: %s", last);
     }
@@ -159,25 +189,47 @@ public class AutoShotDm {
     }
 
     /**
-     * Shooting, in place of waitMs(SHOOT_MS): start feeding first, then this waits for
-     * SHOTS_PER_VOLLEY balls, at most PRELOAD_TIMEOUT_MS (preload) or LOAD_TIMEOUT_MS.
+     * Shooting, in place of waitMs(SHOOT_MS): start feeding first, then this waits while balls
+     * keep coming: it ends once SHOTS_PER_VOLLEY are counted, or no new ball has come for
+     * QUIET_MS (since the last ball, or since the start), or after MAX_VOLLEY_MS. The intake
+     * runs at SHOOT_INTAKE_POWER meanwhile, pushing the balls behind into the transport.
      * ejectIfShort (a pick-up follows): after a short volley the intake and transport run
      * backwards for EJECT_MS WHILE THE AUTO GOES ON (it drives to the next pick-up meanwhile).
      * The eject is an override: whatever the auto sets in that time takes over when it ends.
      */
     public Command volley(String name, Intake intake, Transport transport, boolean preload, boolean ejectIfShort) {
+        return volley(name, intake, transport, preload, ejectIfShort, -1);
+    }
+
+    /** The same, ending after maxMs at the latest (in place of MAX_VOLLEY_MS; <= 0 = MAX_VOLLEY_MS). */
+    public Command volley(String name, Intake intake, Transport transport, boolean preload, boolean ejectIfShort,
+                          double maxMs) {
         return sequential(
                 instant(() -> {
                     volleyStartCount = detector.count();
                     volleyStartNanos = System.nanoTime();
+                    intakePowerBefore = intake.getIntakePower();
+                    intake.setIntakePower(SHOOT_INTAKE_POWER);
+                    inVolley = true;
                 }),
-                waitUntil(() -> volleyShots() >= SHOTS_PER_VOLLEY
-                        || (System.nanoTime() - volleyStartNanos) / 1e6 > (preload ? PRELOAD_TIMEOUT_MS : LOAD_TIMEOUT_MS)),
+                waitUntil(() -> {
+                    long now = System.nanoTime();
+                    long quietSince = Math.max(volleyStartNanos, lastBallNanos);
+                    return volleyShots() >= SHOTS_PER_VOLLEY
+                            || (now - quietSince) / 1e6 > (preload ? PRELOAD_QUIET_MS : QUIET_MS)
+                            || (now - volleyStartNanos) / 1e6 > (maxMs > 0 ? maxMs : MAX_VOLLEY_MS);
+                }),
                 instant(() -> {
+                    intake.setIntakePower(intakePowerBefore);
+                    inVolley = false;
                     int shots = volleyShots();
                     boolean eject = ejectIfShort && shots < SHOTS_PER_VOLLEY;
-                    LogDm.info("auto volley %s: %d of %d shots in %.1f s%s", name, shots, SHOTS_PER_VOLLEY,
-                            (System.nanoTime() - volleyStartNanos) / 1e9, eject ? " -> EJECT while driving" : "");
+                    long now = System.nanoTime();
+                    String why = shots >= SHOTS_PER_VOLLEY ? "all counted"
+                            : (now - volleyStartNanos) / 1e6 > (maxMs > 0 ? maxMs : MAX_VOLLEY_MS) ? "max time"
+                            : String.format("no ball for %.1f s", (preload ? PRELOAD_QUIET_MS : QUIET_MS) / 1000);
+                    LogDm.info("auto volley %s: %d of %d shots in %.1f s (%s)%s", name, shots, SHOTS_PER_VOLLEY,
+                            (now - volleyStartNanos) / 1e9, why, eject ? " -> EJECT while driving" : "");
                     last = String.format("volley %s: %d of %d shots%s", name, shots, SHOTS_PER_VOLLEY,
                             eject ? ", ejecting" : "");
                     if (eject) {
@@ -220,8 +272,9 @@ public class AutoShotDm {
                 shooter.getRPM(), avgRpm = averageRpm(shooter, now));
         updateEject();
         if (ball != null) {
-            LogDm.info("auto shot %d: flywheel %.0f as the ball hit (target %.0f)",
-                    ball.number, ball.hitRpm, Shooter.TARGET_RPM);
+            lastBallNanos = now;
+            LogDm.info("auto shot %d: flywheel %.0f as the ball hit (target %.0f)%s",
+                    ball.number, ball.hitRpm, Shooter.TARGET_RPM, inVolley ? "" : "  OUTSIDE A VOLLEY (picking up?)");
         }
         if (shooter.isSpinning() && (now - lastLogNanos) / 1e6 >= LOG_EVERY_MS) {
             lastLogNanos = now;
