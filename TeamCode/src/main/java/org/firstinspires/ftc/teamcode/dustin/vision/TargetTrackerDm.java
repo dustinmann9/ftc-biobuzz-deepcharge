@@ -349,7 +349,8 @@ public class TargetTrackerDm {
             lastHeadingCorrectionDeg = Math.toDegrees(wrap(Math.toRadians(expectedBearing - seen.bearingDeg)));
             if (RELOCALIZE && Math.abs(turnRateDegS) < RELOCALIZE_MAX_TURN_DEG_S
                     && lastCorrectionIn < RELOCALIZE_MAX_IN) {
-                double headingFix = Math.abs(lastHeadingCorrectionDeg) < HEADING_CORRECT_MAX_DEG
+                // Once the driver has set the heading (A), it wins: the camera only fixes x and y.
+                double headingFix = !headingSetByDriver && Math.abs(lastHeadingCorrectionDeg) < HEADING_CORRECT_MAX_DEG
                         ? HEADING_CORRECT_GAIN * Math.toRadians(lastHeadingCorrectionDeg) : 0;
                 correctedPose = new Pose(now.x() + RELOCALIZE_GAIN * errX,
                         now.y() + RELOCALIZE_GAIN * errY, now.heading() + headingFix);
@@ -376,6 +377,20 @@ public class TargetTrackerDm {
 
     private boolean fieldKnown() {
         return cell != null && !Double.isNaN(CELL_X[cell.ordinal()]) && !Double.isNaN(CELL_Y[cell.ordinal()]);
+    }
+
+    private boolean headingSetByDriver = false;
+
+    /**
+     * The driver has just set the heading by hand (A: "facing straight away from us"). From now
+     * until the end of the run the camera no longer corrects the heading, only x and y.
+     */
+    public void driverSetHeading() {
+        headingSetByDriver = true;
+    }
+
+    public boolean headingSetByDriver() {
+        return headingSetByDriver;
     }
 
     /** A pose correction from this loop's sighting, or null. Give it to Pedro's setPose(). */

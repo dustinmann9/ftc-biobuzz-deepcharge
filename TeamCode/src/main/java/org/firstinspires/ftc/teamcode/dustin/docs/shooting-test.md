@@ -32,7 +32,8 @@ at, which cell is up and how recently it was seen.
 | Right stick click | Flywheel on / off |
 | D-pad Up / Down | Hood angle up / down 1 degree (hold to repeat). The first press after PLAY moves the hood to `START_ANGLE_DEG` |
 | D-pad Right / Left | Flywheel speed up / down 25 RPM. **INIT only:** alliance RED / BLUE |
-| Cross [a] | Which spot to save: CLOSE, MEDIUM, FAR, CLOSE ... |
+| Cross [a] | Heading reset: press while the robot faces straight away from the drivers. Field-centric "up" is away from your alliance's drivers; after a reset the camera corrects only x/y, not the heading |
+| Options | Which spot to save: CLOSE, MEDIUM, FAR, CLOSE ... |
 | **L1 + R1 + L2 + R2 together** | **Save** the last ball's shot as that spot's preset. One rumble = saved; three buzzes = refused (the LAST line says why) |
 | Triangle [y] | AUTO on / off: flywheel and hood from the preset nearest the robot's distance |
 | Circle [b] (hold) | Lock in place |
@@ -42,7 +43,7 @@ at, which cell is up and how recently it was seen.
 ## Steps: saving a preset
 
 1. INIT, pick the alliance, robot at its start, still. PLAY.
-2. Drive to a spot. Press **Cross** until the screen's SET SPOT line shows the spot to save.
+2. Drive to a spot. Press **Options** until the screen's SET SPOT line shows the spot to save.
 3. Turn the flywheel on (**right stick click**) and the intake (**left stick click**) to load.
 4. Hold **L1** to aim, then hold **Square** to shoot. Adjust the hood (**D-pad Up/Down**) and
    speed (**D-pad Left/Right**) until balls go in.

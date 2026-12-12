@@ -41,8 +41,10 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  *   right stick X     turn
  *   left trigger      hold for slow mode
  *   right trigger     hold for turbo
- *   A                 make the way the robot faces now the new "forward"
- *   BACK              switch field-centric / robot-centric
+ *   A                 press while the robot faces straight away from the drivers: resets its
+ *                     heading (field-centric "up" is fixed per alliance, DriverSettingsDm).
+ *                     Always works, whatever else is held; from then on the camera fixes x/y only
+ *   BACK              switch field-centric / robot-centric (this run; each run starts field-centric)
  *   B                 hold to lock in place (Pedro: holds position; backup: brakes)
  *   L1 (left bumper)  hold: aim at the target CELL (left stick still drives). From the camera
  *                     when the tag is in view, from odometry when it isn't; no target = the
@@ -120,6 +122,8 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
 
     /** Field heading that counts as "away from the driver". Set at start and by button A. */
     private double driverForwardHeading;
+    /** This run's field-centric switch: starts as DriverSettingsDm.FIELD_CENTRIC, BACK flips it. */
+    private boolean fieldCentric = DriverSettingsDm.FIELD_CENTRIC;
 
     // Must be ABOVE the buttons -- they register themselves while being created.
     private final ButtonDm.Group buttons = new ButtonDm.Group();
@@ -228,7 +232,9 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         hood.enable();
         recorder.setPhase("RUN");
         running = true;
-        driverForwardHeading = drive.heading();
+        // "Up" = straight away from this alliance's drivers, whichever way the robot faces now.
+        driverForwardHeading = DriverSettingsDm.forwardHeading(aiming.alliance() == HiveStateDm.Alliance.BLUE);
+        fieldCentric = DriverSettingsDm.FIELD_CENTRIC;
 
         while (opModeIsActive()) {
             readGamepad();
@@ -269,11 +275,14 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
     }
 
     private void updateDriving() {
-        if (toggleCentric.pressed()) {
-            DriverSettingsDm.FIELD_CENTRIC = !DriverSettingsDm.FIELD_CENTRIC;   // same switch Panels shows
-        }
+        // A first, before lock / drive-to-shot / aim can return: it always takes effect.
         if (resetForward.pressed()) {
-            driverForwardHeading = drive.heading();
+            // "The robot faces straight away from us right now": fix the robot's field heading
+            // (so aiming and odometry agree), rather than moving "up" to wherever it points.
+            aiming.driverSetHeading(drive, driverForwardHeading);
+        }
+        if (toggleCentric.pressed()) {
+            fieldCentric = !fieldCentric;   // this run only
         }
         if (lockPosition.down()) {
             drive.lock(lockPosition.pressed());
@@ -300,7 +309,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         double left = -deadzone(pad.left_stick_x);
         double turn = -deadzone(pad.right_stick_x) * DriverSettingsDm.TURN_SCALE;
 
-        if (DriverSettingsDm.FIELD_CENTRIC) {
+        if (fieldCentric) {
             // Rotate the stick (which is in the driver's frame) into the robot's frame.
             double angle = drive.heading() - driverForwardHeading;
             double cos = Math.cos(angle);
@@ -425,7 +434,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
                 : goToShot.down() ? (aiming.hasTarget() ? "DRIVING TO SHOT" : "DRIVE TO SHOT: no target")
                 : aim.down() ? (aiming.hasTarget() ? "AIMING from " + aiming.aimSource()
                         : "AIM: no target, right stick turns")
-                : DriverSettingsDm.FIELD_CENTRIC ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
+                : fieldCentric ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
         dashboard.addData("Speed", slowMode.down() ? "SLOW" : turboMode.down() ? "TURBO" : "NORMAL");
         if (DriverSettingsDm.ALLOW_BROWSER_GAMEPAD) {
             dashboard.addData("Browser gamepad", "ON -- turn off for matches");
@@ -467,7 +476,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         recorder.put("cmd_turn", running ? cmdTurn : null);
         recorder.put("drive_mode", !running ? null : lockPosition.down() ? "LOCKED"
                 : goToShot.down() ? "TO_SHOT" : aim.down() ? "AIM"
-                : DriverSettingsDm.FIELD_CENTRIC ? "FIELD" : "ROBOT");
+                : fieldCentric ? "FIELD" : "ROBOT");
         recorder.put("turn_rate_deg_s", drive.turnRateDegS());
         recorder.put("speed_mode", !running ? null
                 : slowMode.down() ? "SLOW" : turboMode.down() ? "TURBO" : "NORMAL");
@@ -498,8 +507,8 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             eventIf(shoot.released(), "shoot end");
             eventIf(lockPosition.pressed(), "lock");
             eventIf(lockPosition.released(), "unlock");
-            eventIf(resetForward.pressed(), "reset forward");
-            eventIf(toggleCentric.pressed(), DriverSettingsDm.FIELD_CENTRIC ? "field-centric" : "robot-centric");
+            eventIf(resetForward.pressed(), "heading reset: facing away from the drivers");
+            eventIf(toggleCentric.pressed(), fieldCentric ? "field-centric" : "robot-centric");
             eventIf(aim.pressed(), "aim start");
             eventIf(aim.released(), "aim end");
             eventIf(goToShot.pressed(), "drive to shot start");

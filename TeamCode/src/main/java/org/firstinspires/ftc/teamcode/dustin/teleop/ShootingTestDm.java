@@ -42,7 +42,7 @@ import java.util.List;
  * state holds. Alliance is picked in INIT (D-pad Left = BLUE, D-pad Right = RED); the tips stay
  * live. Before the first sighting: whichever of our CELLs is in view, else SCORING.
  *
- * Setting a spot: drive there, pick the spot with Cross, adjust flywheel (D-pad Left/Right) and
+ * Setting a spot: drive there, pick the spot with Options, adjust flywheel (D-pad Left/Right) and
  * hood (D-pad Up/Down) until shots go in, then press all four shoulder buttons. That saves the
  * LAST BALL's shot: the camera's distance and bearing to the CELL at that moment, the flywheel
  * speed measured as the ball touched the wheel (not the target), and the hood position. Saved
@@ -70,14 +70,17 @@ import java.util.List;
  *   D-pad Up / Down   hood angle + / - ANGLE_STEP_DEG (hold to repeat; the first press after
  *                     PLAY moves the hood to HoodDm.START_ANGLE_DEG)
  *   D-pad Right / Left flywheel speed + / - RPM_STEP (25); in INIT: alliance RED / BLUE
- *   Cross [a]         spot to set: CLOSE -> MEDIUM -> FAR -> CLOSE ...
+ *   Cross [a]         press while the robot faces straight away from the drivers: resets its
+ *                     heading (field-centric "up"); from then on the camera fixes x/y only
+ *   Options           spot to set: CLOSE -> MEDIUM -> FAR -> CLOSE ...
  *   L1 + R1 + L2 + R2 together   save the last ball's shot as this spot's preset (rumbles once;
  *                     three buzzes = refused, see the LAST line)
  *   Triangle [y]      AUTO on / off: flywheel and hood from the preset nearest the robot's
  *                     distance, applied when the nearest spot changes (D-pad tweaks stick
  *                     until then)
  *   Circle [b] (hold) lock in place
- *   BACK              field-centric / robot-centric
+ *   BACK              field-centric / robot-centric (this run; each run starts field-centric,
+ *                     "up" = away from this alliance's drivers)
  *   Touchpad (press)  hood reset: servo to HoodDm.RESET_POS and hold, for re-meshing the hood
  *                     gear (gear out, carrier down on its bottom stop, gear back in; see HoodDm)
  *
@@ -119,6 +122,8 @@ public class ShootingTestDm extends LinearOpMode {
 
     private double angleDeg;
     private double driverForwardHeading;
+    /** This run's field-centric switch: starts as DriverSettingsDm.FIELD_CENTRIC, BACK flips it. */
+    private boolean fieldCentric = DriverSettingsDm.FIELD_CENTRIC;
     private boolean running;
     private int fed;
     private String lastMark = "none yet";
@@ -142,7 +147,8 @@ public class ShootingTestDm extends LinearOpMode {
     private final ButtonDm savePreset    = buttons.add(() -> pad.left_bumper && pad.right_bumper
             && pad.left_trigger > 0.5 && pad.right_trigger > 0.5);
     private final ButtonDm autoToggle    = buttons.add(() -> pad.y);
-    private final ButtonDm nextSpot      = buttons.add(() -> pad.a);
+    private final ButtonDm nextSpot      = buttons.add(() -> pad.start);   // Options
+    private final ButtonDm resetHeading  = buttons.add(() -> pad.a);       // Cross
 
     private final ShotPresetsDm presets = new ShotPresetsDm();
     private Spot selected = Spot.CLOSE;
@@ -240,7 +246,9 @@ public class ShootingTestDm extends LinearOpMode {
         hood.enable();
         recorder.setPhase("RUN");
         running = true;
-        driverForwardHeading = drive.heading();
+        // "Up" = straight away from this alliance's drivers, whichever way the robot faces now.
+        driverForwardHeading = DriverSettingsDm.forwardHeading(aiming.alliance() == HiveStateDm.Alliance.BLUE);
+        fieldCentric = DriverSettingsDm.FIELD_CENTRIC;
 
         while (opModeIsActive()) {
             readGamepad();
@@ -309,8 +317,12 @@ public class ShootingTestDm extends LinearOpMode {
     }
 
     private void updateDriving() {
+        // Cross first, before lock or aim can return: it always takes effect.
+        if (resetHeading.pressed()) {
+            aiming.driverSetHeading(drive, driverForwardHeading);
+        }
         if (toggleCentric.pressed()) {
-            DriverSettingsDm.FIELD_CENTRIC = !DriverSettingsDm.FIELD_CENTRIC;
+            fieldCentric = !fieldCentric;   // this run only
         }
         if (lockPosition.down()) {
             drive.lock(lockPosition.pressed());
@@ -319,7 +331,7 @@ public class ShootingTestDm extends LinearOpMode {
         double forward = -deadzone(pad.left_stick_y);
         double left = -deadzone(pad.left_stick_x);
         double turn = -deadzone(pad.right_stick_x) * DriverSettingsDm.TURN_SCALE;
-        if (DriverSettingsDm.FIELD_CENTRIC) {
+        if (fieldCentric) {
             double angle = drive.heading() - driverForwardHeading;
             double cos = Math.cos(angle);
             double sin = Math.sin(angle);
@@ -567,7 +579,7 @@ public class ShootingTestDm extends LinearOpMode {
                         fed, lastShot.number, lastShot.hitRpm,
                         lastShot.done() ? String.format("%.0f", lastShot.dipRpm()) : "...",
                         lastShotProblem.isEmpty() ? "COUNTS" : "doesn't count: " + lastShotProblem));
-        dashboard.addLine(String.format("SET SPOT  %s  (Cross = next; L1+R1+L2+R2 = save)   AUTO %s%s", selected,
+        dashboard.addLine(String.format("SET SPOT  %s  (Options = next; L1+R1+L2+R2 = save)   AUTO %s%s", selected,
                 auto ? "ON" : "off (Triangle)", auto ? (applied == null ? ", no preset near yet" : ", using " + applied) : ""));
         for (Spot spot : Spot.values()) {
             dashboard.addLine((spot == selected ? "> " : "  ") + spot + ": " + presets.get(spot).text());

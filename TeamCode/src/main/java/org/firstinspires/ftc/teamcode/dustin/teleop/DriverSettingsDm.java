@@ -12,7 +12,22 @@ public class DriverSettingsDm {
     public static double TURBO_SPEED = 1.0;
     /** Turning feels faster than driving at the same power; scale it down separately. */
     public static double TURN_SCALE = 0.8;
+    /** Each run starts field-centric (true) or robot-centric; BACK switches for that run only. */
     public static boolean FIELD_CENTRIC = true;
+    /**
+     * Field-centric "up" (left stick forward): straight away from that alliance's drivers, as a
+     * field heading in degrees (the Panels frame: 0 = +x, 90 = +y). Seen from the audience end,
+     * red drives from the left side (the bottom wall, y = 0) and blue from the right (top wall).
+     * The same as PedroDriveDm's RED/BLUE_START_HEADING_DEG: the robot starts facing away from
+     * its drivers.
+     */
+    public static double RED_FORWARD_DEG = 90;
+    public static double BLUE_FORWARD_DEG = 270;
+
+    /** Field-centric "up" for this alliance, radians. */
+    public static double forwardHeading(boolean blue) {
+        return Math.toRadians(blue ? BLUE_FORWARD_DEG : RED_FORWARD_DEG);
+    }
     /**
      * true = a controller plugged into the Panels browser tab can drive too (handy on the bench).
      * Leave false for matches: while the browser reports a stick that isn't exactly 0, it REPLACES

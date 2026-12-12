@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.dustin.vision;
 
+import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.dustin.drive.DriveTrainDm;
@@ -164,6 +165,19 @@ public class AimingDm {
         }
     }
 
+    /**
+     * Driver's heading reset (A): the robot faces straight away from the drivers, so its field
+     * heading is this alliance's "up". Wins over everything: from now until the end of the run
+     * the camera corrects only x and y, never the heading.
+     */
+    public void driverSetHeading(DriveTrainDm drive, double forwardHeading) {
+        Pose now = drive.pose();
+        drive.setPose(new Pose(now.x(), now.y(), forwardHeading));
+        tracker.driverSetHeading();
+        events.add(String.format("heading reset by driver (A) to %.0f deg; camera heading corrections off",
+                Math.toDegrees(forwardHeading)));
+    }
+
     public boolean hasTarget() {
         return tracker.hasTarget();
     }
@@ -322,6 +336,8 @@ public class AimingDm {
     /** All the vision sections of the dashboard. */
     public void report(DashboardDm dashboard, DriveTrainDm drive) {
         dashboard.addData("Shot table", shotTable.source());
+        dashboard.addData("Heading", tracker.headingSetByDriver() ? "set by driver (A); camera fixes x/y only"
+                : "from odometry, nudged by the camera (A = facing away from the drivers)");
         lights.report(dashboard);
         hive.report(dashboard, alliance);
         reportTarget(dashboard);
