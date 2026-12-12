@@ -87,9 +87,10 @@ public class BiobuzzRedFlower extends OpMode {
     public static double TURN_DEG = -90;
 
     public static String FLOWER_SERVO_NAME = "flowerGate";
-    public static double FLOWER_POSITION = 0.7;
+    /** Down, into the flower. Measured 2026-12-11 (Flower Range Test); was 0.7, past the gate's stop. */
+    public static double FLOWER_POSITION = 0.524;
     /** Where the flower servo goes after the second pull back. */
-    public static double FLOWER_REST_POSITION = 0.1;
+    public static double FLOWER_REST_POSITION = 0.02;   // up; measured 2026-12-11, was 0.1
     /** Time for the servo to reach FLOWER_POSITION before driving on. */
     public static double FLOWER_WAIT_MS = 1000;
 
