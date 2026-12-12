@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.dustin.teleop;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -30,6 +31,7 @@ import org.firstinspires.ftc.teamcode.dustin.subsystems.FlowerGateDm;
  * Follows FlowerGateDm.REVERSED, so the numbers match FlowerGateDm's.
  */
 @Configurable
+@Disabled   // hidden from the Driver Station list 2026-12-12 for competition; delete this line to bring it back
 @TeleOp(name = "Flower Range Test (Dustin)", group = "Dustin")
 public class FlowerRangeTestDm extends LinearOpMode {
 

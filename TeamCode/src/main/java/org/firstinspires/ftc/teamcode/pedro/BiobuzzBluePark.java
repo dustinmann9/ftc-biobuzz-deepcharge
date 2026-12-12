@@ -46,7 +46,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
  * Needs this robot's Pedro tuning finished first.
  */
 @Configurable
-@Autonomous(name = "Biobuzz Blue Park", group = "Autonomous")
+@Autonomous(name = "2 BLUE SECONDARY - Wait, Shoot, Park", group = "Autonomous")
 public class BiobuzzBluePark extends OpMode {
 
     public static double HEADING_DEG = 0;
@@ -58,7 +58,7 @@ public class BiobuzzBluePark extends OpMode {
     public static double PARK_CONTROL_X = 44, PARK_CONTROL_Y = 66;
 
     /** Time from PLAY (flywheel already spinning) until the balls are fed in. */
-    public static double WAIT_MS = 8000;
+    public static double WAIT_MS = 12000;   // 2026-12-12: 10-15 s for the alliance partner (was 8000)
     /** Long enough for ALL balls to go through. Raise it if a ball is left behind. */
     public static double SHOOT_MS = 2000;   // NOT USED since 2026-12-11: shooting waits for the shots (AutoShotDm.volley: SHOTS_PER_VOLLEY, VOLLEY_TIMEOUT_MS)
     /** Intake power during this auto (TeleOp uses Intake.INTAKE_POWER). */

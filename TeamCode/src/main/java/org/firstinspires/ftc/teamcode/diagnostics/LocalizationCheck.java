@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.diagnostics;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.lib.Dashboard;
@@ -22,6 +23,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
  * pod type / scale is wrong -- that, not path fudging, is the fix for "stops short".
  * A = reset to 0.
  */
+@Disabled   // hidden from the Driver Station list 2026-12-12 for competition; delete this line to bring it back
 @TeleOp(name = "Localization Check", group = "Diagnostics")
 public class LocalizationCheck extends LinearOpMode {
     @Override

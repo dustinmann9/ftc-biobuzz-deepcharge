@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.dustin.teleop;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -42,6 +43,7 @@ import java.util.List;
  * marked ends (the screen shows the mean of each end as a servo position).
  */
 @Configurable
+@Disabled   // hidden from the Driver Station list 2026-12-12 for competition; delete this line to bring it back
 @TeleOp(name = "Hood Range Test (Dustin)", group = "Dustin")
 public class HoodRangeTestDm extends LinearOpMode {
 

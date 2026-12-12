@@ -58,7 +58,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
  * Needs this robot's Pedro tuning finished first.
  */
 @Configurable
-@Autonomous(name = "Biobuzz Red Shoot Auto", group = "Autonomous")
+// @Autonomous(name = "Biobuzz Red Shoot Auto", group = "Autonomous")   // hidden from the Driver Station list 2026-12-12 for competition (MAIN = Flower Shoot, SECONDARY = Park); uncomment to bring back
 public class BiobuzzRedAuto extends OpMode {
 
     public static double HEADING_DEG = 0;

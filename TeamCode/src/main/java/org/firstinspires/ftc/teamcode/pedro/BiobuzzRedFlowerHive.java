@@ -74,7 +74,7 @@ import static org.firstinspires.ftc.teamcode.pedro.BiobuzzRedFlower.*;
  * sightings needed), ShotDetectorDm (dip size), TagCameraDm (camera position/tilt).
  */
 @Configurable
-@Autonomous(name = "Biobuzz Red Flower Hive (test)", group = "Autonomous")
+// @Autonomous(name = "Biobuzz Red Flower Hive (test)", group = "Autonomous")   // hidden from the Driver Station list 2026-12-12 for competition (MAIN = Flower Shoot, SECONDARY = Park); uncomment to bring back
 public class BiobuzzRedFlowerHive extends OpMode {
 
     /** Our alliance, for the hive shown first and the "red" columns of the summary. */

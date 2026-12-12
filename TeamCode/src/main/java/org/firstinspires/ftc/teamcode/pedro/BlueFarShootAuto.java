@@ -45,7 +45,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.hold;
  * Needs this robot's Pedro tuning finished (Localization Check + AutoTune) first.
  */
 @Configurable
-@Autonomous(name = "Blue Far Shoot + Park", group = "Autonomous")
+// @Autonomous(name = "Blue Far Shoot + Park", group = "Autonomous")   // hidden from the Driver Station list 2026-12-12 for competition (MAIN = Flower Shoot, SECONDARY = Park); uncomment to bring back
 public class BlueFarShootAuto extends OpMode {
 
     public static double START_X = 134;

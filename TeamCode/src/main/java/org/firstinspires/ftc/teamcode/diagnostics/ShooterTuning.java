@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.diagnostics;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -66,6 +67,7 @@ import java.util.Locale;
  * Needs the camera ("Webcam 1") and this robot's Pedro tuning (for driving).
  */
 @Configurable
+@Disabled   // hidden from the Driver Station list 2026-12-12 for competition; delete this line to bring it back
 @TeleOp(name = "Shooter Tuning", group = "Diagnostics")
 public class ShooterTuning extends LinearOpMode {
 

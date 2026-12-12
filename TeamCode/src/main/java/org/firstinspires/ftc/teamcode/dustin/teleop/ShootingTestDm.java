@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.dustin.teleop;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
@@ -97,6 +98,7 @@ import java.util.List;
  *   dm_shooting_test_*.csv  every loop: angle, flywheel, intake/transport, camera. No odometry.
  */
 @Configurable
+@Disabled   // hidden from the Driver Station list 2026-12-12 for competition; delete this line to bring it back
 @TeleOp(name = "Shooting Test (Dustin)", group = "Dustin")
 public class ShootingTestDm extends LinearOpMode {
 

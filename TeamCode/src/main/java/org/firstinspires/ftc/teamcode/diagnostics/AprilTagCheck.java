@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.diagnostics;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.lib.Dashboard;
@@ -26,6 +27,7 @@ import java.util.List;
  *
  * Only tags of this season's game have a known size; others show their id but no range.
  */
+@Disabled   // hidden from the Driver Station list 2026-12-12 for competition; delete this line to bring it back
 @TeleOp(name = "AprilTag Check", group = "Diagnostics")
 public class AprilTagCheck extends LinearOpMode {
     @Override

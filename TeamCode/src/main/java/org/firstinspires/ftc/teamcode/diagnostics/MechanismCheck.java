@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.diagnostics;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -29,6 +30,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Transport;
  * Anything showing MISSING has a name that doesn't match the robot config. The INIT screen
  * also lists every name in the active config by type, so you can compare them directly.
  */
+@Disabled   // hidden from the Driver Station list 2026-12-12 for competition; delete this line to bring it back
 @TeleOp(name = "Mechanism Check", group = "Diagnostics")
 public class MechanismCheck extends LinearOpMode {
     @Override

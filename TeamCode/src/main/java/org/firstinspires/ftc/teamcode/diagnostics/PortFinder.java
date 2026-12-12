@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.diagnostics;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -39,6 +40,7 @@ import java.util.Set;
  * Robot on blocks: a selected drive motor really spins.
  */
 @Configurable
+@Disabled   // hidden from the Driver Station list 2026-12-12 for competition; delete this line to bring it back
 @TeleOp(name = "Port Finder", group = "Diagnostics")
 public class PortFinder extends LinearOpMode {
 

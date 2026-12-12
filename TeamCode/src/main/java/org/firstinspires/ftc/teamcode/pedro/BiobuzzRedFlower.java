@@ -75,7 +75,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
  * All values are live-editable in Panels (Configurables > BiobuzzRedFlower), read at PLAY.
  */
 @Configurable
-@Autonomous(name = "Biobuzz Red Flower", group = "Autonomous")
+// @Autonomous(name = "Biobuzz Red Flower", group = "Autonomous")   // hidden from the Driver Station list 2026-12-12 for competition (MAIN = Flower Shoot, SECONDARY = Park); uncomment to bring back
 public class BiobuzzRedFlower extends OpMode {
 
     /** Where the robot is placed (same as BiobuzzRedAuto). */
