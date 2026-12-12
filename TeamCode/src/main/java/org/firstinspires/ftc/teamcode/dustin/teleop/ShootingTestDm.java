@@ -100,7 +100,7 @@ import java.util.List;
 @TeleOp(name = "Shooting Test (Dustin)", group = "Dustin")
 public class ShootingTestDm extends LinearOpMode {
 
-    public static double START_ANGLE_DEG = 45;
+    public static double START_ANGLE_DEG = 32;   // 45 before the hood gears were re-installed 13 deg off (2026-12-11)
     /** Flywheel target at INIT; D-pad Left/Right changes it from there. */
     public static double START_RPM = 1800;
     public static double ANGLE_STEP_DEG = 1.0;

@@ -67,17 +67,22 @@ public class HoodDm implements SubsystemDm {
      * the rebuilt hood (carrier with a floor interleaved with the transport), 2026-12-01: bottom
      * marked at 0.652 / 0.652 / 0.662, top at 0.782 / 0.792. Each stop is about 1% inside the
      * nearer mark. Re-measure after any change to the hood or the gearbox.
+     *
+     * 2026-12-11: the hood gears were re-installed about 13 degrees off, so every stop is moved
+     * down 13 degrees' worth of servo travel (0.0455; was 0.67 / 0.775 / 0.655). With the same
+     * calibration that makes the range 17-47 degrees instead of 30-60. An estimate: check the
+     * stops with the Hood Range Test before driving the hood to either end.
      */
-    public static double MIN_POS = 0.67;
-    public static double MAX_POS = 0.775;
+    public static double MIN_POS = 0.6245;
+    public static double MAX_POS = 0.7295;
     /**
      * Servo position for re-meshing the hood gear with the carrier on its bottom stop (reset()).
-     * The bottom marks of 2026-12-01 (0.652 / 0.652 / 0.662). Just below MIN_POS on purpose: the
-     * only time the servo goes past the end stops.
+     * The bottom marks of 2026-12-01 (0.652 / 0.652 / 0.662), lowered 0.0455 on 2026-12-11.
+     * Just below MIN_POS on purpose: the only time the servo goes past the end stops.
      */
-    public static double RESET_POS = 0.655;
-    /** Where the first press after PLAY sends the hood, as an angle (degrees). */
-    public static double START_ANGLE_DEG = 45;
+    public static double RESET_POS = 0.6095;
+    /** Where the first press after PLAY sends the hood, as an angle (degrees). Was 45 before 12-11. */
+    public static double START_ANGLE_DEG = 32;
     /** Holding a hood button repeats the step this often, ms. */
     public static double HOLD_REPEAT_MS = 250;
     /** Time to treat the hood as still moving after a change: fixed plus per degree, ms. */

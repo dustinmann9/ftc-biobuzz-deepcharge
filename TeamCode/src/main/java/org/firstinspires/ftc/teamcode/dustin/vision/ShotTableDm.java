@@ -60,14 +60,24 @@ public class ShotTableDm {
      * { distance in, hood deg, flywheel RPM }, sorted by distance: the 2026-12-10 Shooting Test
      * (recordings/2026-12-10, dm_shots_1796950255822.csv). Hood degrees are uncalibrated
      * (HoodDm.CALIBRATED is false), the same as the Shooting Test shows and records.
+     *
+     * 2026-12-11: the hood gears were re-installed one position off, about 13 degrees. Every
+     * angle recorded on 12-10 is lowered by 13 (recorded 51 -> 38 here), and so are the hood's
+     * end stops (HoodDm MIN_POS / MAX_POS / RESET_POS), so each row puts the hood where it was
+     * when that shot was taken.
+     *
+     * 2026-12-11 TeleOp (recordings/2026-12-11, dm_teleop_pedro_1797042383924.csv): with that
+     * table the operator settled on -9 deg and +50 RPM and kept it for ~15 shots from both cells
+     * at 26-36 in (2300 RPM, 29 deg = the medium shot). So the real offset was about 22 deg, not
+     * 13: every row below is the 12-10 recording -22 deg, +50 RPM.
      */
     private static final double[][] BUILT_IN = {
-            {33.6, 51, 2250},   // shot 26, audience cell
-            {35.5, 51, 2220},   // shot 162, scoring cell (camera lost the cell; robot still, last reading 2 s before)
-            {37.8, 51, 2250},   // shot 36, audience cell (camera lost the cell; robot still, last reading 1 s before)
-            {37.9, 51, 2245},   // shots 182 and 183, scoring cell
-            {45.0, 52, 2300},   // shot 68, audience cell
-            {64.9, 60, 2200},   // shot 118, scoring cell
+            {33.6, 29, 2300},   // shot 26, audience cell (recorded 51 deg, 2250)
+            {35.5, 29, 2270},   // shot 162, scoring cell (recorded 51, 2220; camera lost the cell; robot still, last reading 2 s before)
+            {37.8, 29, 2300},   // shot 36, audience cell (recorded 51, 2250; camera lost the cell; robot still, last reading 1 s before)
+            {37.9, 29, 2295},   // shots 182 and 183, scoring cell (recorded 51, 2245)
+            {45.0, 30, 2350},   // shot 68, audience cell (recorded 52, 2300)
+            {64.9, 38, 2250},   // shot 118, scoring cell (recorded 60, 2200)
     };
     private static final int HOOD = 1, RPM = 2;
 
