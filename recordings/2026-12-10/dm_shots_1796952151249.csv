@@ -1,0 +1,23 @@
+t_ms,result,angle_deg,target_rpm,rpm_avg,shooter_power,battery_v,cluster_seen,cluster_pct,cluster_age_ms,cam_range,cam_bearing,cam_elevation,cam_yaw,robot_range,robot_bearing,target_height,aim_source,aim_error_deg,secs_since_shot,shot_angle_deg,shot_target_rpm,shot_rpm_avg,shot_cam_range,shot_cam_bearing,shot_robot_range,shot_robot_bearing,shot_target_height,shot_aim_error_deg,hood_pos,hood_calibrated,shot_hood_pos,shot_number,hit_rpm,dip_rpm,recovery_ms,eligible,not_eligible_why,alliance,target_cell,hive_up,hive_up_inferred,hive_seen_secs_ago
+15225,FEED,45.0,1800.0,1808.39,0.38,12.55,true,25,54.37,59.79,2.64,9.47,-10.32,40.35,10.36,63.28,CAMERA,10.36,,,,,,,,,,,0.723,false,,,,,,,,RED,RED_SCORING,SCORING,false,0.01
+15831,SHOT,45.0,1800.0,1754.29,0.44,12.57,true,50,87.18,60.12,2.67,9.36,-8.84,40.63,10.36,63.47,CAMERA,10.37,,,,,,,,,,,0.723,false,,1,1807.31,221.6,528,false,hood not driven yet,RED,RED_SCORING,SCORING,false,0.03
+34867,FEED,45.0,2250.0,2256.16,0.45,12.66,true,50,95.23,59.42,2.63,9.59,-10.39,40.04,10.4,63.07,CAMERA,10.38,,,,,,,,,,,0.723,false,,,,,,,,RED,RED_SCORING,SCORING,false,0.05
+36229,FEED,45.0,2250.0,2251.94,0.45,12.67,true,50,68.17,59.84,2.68,9.47,-9.31,40.38,10.42,63.32,CAMERA,10.42,,,,,,,,,,,0.723,false,,,,,,,,RED,RED_SCORING,SCORING,false,0.02
+37926,FEED,45.0,2250.0,2241.13,0.46,12.58,true,25,64.09,59.79,2.59,9.54,-10.59,40.29,10.3,63.34,CAMERA,10.31,,,,,,,,,,,0.723,false,,,,,,,,RED,RED_SCORING,SCORING,false,0.02
+38693,SHOT,45.0,2250.0,2189.38,0.51,12.62,true,25,68.82,59.73,2.59,9.53,-10.6,40.26,10.3,63.28,CAMERA,10.31,,,,,,,,,,,0.723,false,,2,2232.28,132.28,341,true,,RED,RED_SCORING,SCORING,false,0.02
+39593,FEED,45.0,2250.0,2235.94,0.46,12.65,true,25,75.5,59.65,2.6,9.57,-10.64,40.18,10.34,63.24,CAMERA,10.34,,,,,,,,,,,0.723,false,,,,,,,,RED,RED_SCORING,SCORING,false,0.02
+41220,FEED,45.0,2250.0,2255.23,0.45,12.58,true,75,63.21,60.07,-2.4,8.5,-12.49,40.65,2.8,62.78,CAMERA,2.01,,,,,,,,,,,0.723,false,,,,,,,,RED,RED_SCORING,SCORING,false,0.03
+44254,SHOT,45.0,2250.0,2210.0,0.52,12.64,true,50,79.19,59.61,-2.75,8.54,-12.49,40.31,2.32,62.42,CAMERA,2.32,,,,,,,,,,,0.723,false,,3,2231.09,131.09,349,true,,RED,RED_SCORING,SCORING,false,0.02
+49767,SHOT,45.0,2250.0,2206.68,0.51,12.59,true,25,45.03,60.0,-2.91,8.43,-14.13,40.62,2.05,62.65,CAMERA,2.06,,,,,,,,,,,0.723,false,,4,2252.39,152.39,635,true,,RED,RED_SCORING,SCORING,false,0.02
+50534,SHOT,45.0,2250.0,2158.84,0.55,12.6,true,25,90.54,60.2,-2.95,8.39,-14.12,40.76,1.97,62.78,CAMERA,1.97,,,,,,,,,,,0.723,false,,5,2189.03,217.6,423,true,,RED,RED_SCORING,SCORING,false,0.02
+58639,SHOT,45.0,2275.0,2224.7,0.51,12.6,true,50,53.31,59.98,-2.83,8.42,-13.24,40.61,2.17,62.63,CAMERA,2.17,,,,,,,,,,,0.722,false,,6,2274.48,260.19,599,true,,RED,RED_SCORING,SCORING,false,0.02
+61193,SHOT,45.0,2275.0,2246.23,0.5,12.65,true,50,97.01,59.24,-2.76,8.56,-14.21,40.08,2.35,62.14,CAMERA,2.35,,,,,,,,,,,0.722,false,,7,2265.2,122.34,397,true,,RED,RED_SCORING,SCORING,false,0.05
+62728,SHOT,45.0,2275.0,2250.39,0.5,12.64,true,50,102.71,59.23,-2.77,8.55,-14.4,40.08,2.34,62.13,CAMERA,2.35,,,,,,,,,,,0.722,false,,8,2280.18,137.33,401,true,,RED,RED_SCORING,SCORING,false,0.07
+64918,FEED,45.0,2275.0,2273.36,0.44,12.68,true,50,94.21,58.21,-2.71,8.65,-15.11,39.4,2.54,61.37,CAMERA,2.54,,,,,,,,,,,0.722,false,,,,,,,,RED,RED_SCORING,SCORING,false,0.05
+67924,SHOT,45.0,2275.0,2214.95,0.5,12.63,true,25,66.46,58.47,-2.59,8.25,-14.05,39.86,2.67,61.29,CAMERA,2.66,,,,,,,,,,,0.722,false,,9,2279.71,136.86,334,true,,RED,RED_SCORING,SCORING,false,0.02
+68910,SHOT,45.0,2275.0,2228.81,0.53,12.62,false,,,,,,,,,,ODOMETRY,3.2,,,,,,,,,,,0.722,false,,10,2268.78,168.78,317,false,CELL not in view,RED,RED_SCORING,SCORING,false,0.3
+70379,SHOT,45.0,2275.0,2240.3,0.5,12.65,false,,,,,,,,,,ODOMETRY,5.09,,,,,,,,,,,0.722,false,,11,2274.65,174.65,377,false,CELL not in view,RED,RED_SCORING,SCORING,false,0.8
+77722,FEED,45.0,2275.0,2288.91,0.43,12.68,true,25,56.34,60.2,-2.6,8.16,-12.29,40.97,2.47,62.62,CAMERA,2.47,,,,,,,,,,,0.722,false,,,,,,,,RED,RED_SCORING,SCORING,false,0.02
+86303,SHOT,45.0,2275.0,2230.18,0.52,12.65,true,25,102.65,59.79,-2.86,8.45,-14.27,40.48,2.15,62.5,CAMERA,2.15,,,,,,,,,,,0.722,false,,12,2266.73,166.73,397,true,,RED,RED_SCORING,SCORING,false,0.07
+89133,SHOT,45.0,2275.0,2230.58,0.5,12.64,true,25,60.66,60.06,-2.87,8.38,-14.21,40.69,2.11,62.67,CAMERA,2.1,,,,,,,,,,,0.722,false,,13,2261.83,118.98,429,true,,RED,RED_SCORING,SCORING,false,0.01
+103227,SHOT,45.0,2275.0,2246.07,0.5,12.64,true,25,50.33,60.17,-2.88,8.39,-14.02,40.75,2.08,62.76,CAMERA,2.08,,,,,,,,,,,0.722,false,,14,2267.9,210.76,352,true,,RED,RED_SCORING,SCORING,false,0.02
