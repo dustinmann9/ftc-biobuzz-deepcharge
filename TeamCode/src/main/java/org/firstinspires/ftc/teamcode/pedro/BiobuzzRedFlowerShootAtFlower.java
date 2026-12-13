@@ -165,7 +165,7 @@ public class BiobuzzRedFlowerShootAtFlower extends OpMode {
     public static double FLOWER_SHOT_TURN_TIMEOUT_MS = 1500;
 
     /** Parking spot (same as BiobuzzRedAuto), and the point the curve bows through. */
-    public static double PARK_X = 96, PARK_Y = 122;   // was 119: parked a few inches short of the wall (2026-12-11)
+    public static double PARK_X = 96, PARK_Y = 120;   // 2026-12-12: 122 sometimes touched the wall (no leave points); 119 parked short
     public static double PARK_CONTROL_X = 100, PARK_CONTROL_Y = 83;
 
     /** Flywheel spin-up before the first shot (it starts at PLAY and runs until parking). */
