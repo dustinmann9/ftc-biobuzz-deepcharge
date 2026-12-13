@@ -1,0 +1,196 @@
+--------- beginning of main
+12-12 11:32:38.843  1004  1211 V Robocol : received command: CMD_SET_MATCH_NUMBER(11453) 0
+12-12 11:32:38.847  1004  1211 V Robocol : received command: CMD_INIT_OP_MODE(11454) 1 RED MAIN - Flower Shoot
+12-12 11:32:38.890  1004  1261 V RobotCore: thread: ...terminating 'OpModeThread'
+12-12 11:32:38.898  1004  1236 I RobotCore: Attempting to switch to OpMode 1 RED MAIN - Flower Shoot
+12-12 11:32:38.904  1004  1236 I RobotCore: ******************** START - OPMODE 1 RED MAIN - Flower Shoot ********************
+12-12 11:32:39.113  1004  1236 D HardwareMap: Clearing which device instances have been retrieved
+12-12 11:32:39.119  1004  1236 D HardwareMap: Clearing which device instances have been retrieved
+12-12 11:32:39.123  1004  1262 V RobotCore: thread: 'OpModeThread' starting...
+12-12 11:32:39.128  1004  1222 V Robocol : sending CMD_NOTIFY_INIT_OP_MODE(19054), attempt: 0
+12-12 11:32:39.142  1004  1262 I I2C     : Automatically initializing I2C device GoBildaPinpointDriver (USB (embedded); module 173; bus 1; addr7=0x31)
+12-12 11:32:39.744  1004  1262 I DeepCharge: shot table: built-in, 7 shots (no shot_table.csv)
+12-12 11:32:45.440  1004  1211 V Robocol : received command: CMD_RUN_OP_MODE(11552) 1 RED MAIN - Flower Shoot
+12-12 11:32:45.488  1004  1222 V Robocol : sending CMD_NOTIFY_RUN_OP_MODE(20282), attempt: 0
+12-12 11:32:45.548  1004  1262 I DeepCharge: auto shot: x 9 -> 36 in: 2292 RPM (KV 0.000217, KI 0.0003), hood 25 deg (servo 0.653)
+12-12 11:32:45.617  1004  1262 I DeepCharge: auto flywheel: t 5.9 s, target 2292, actual 0, power 1.00 (integral +0.00), battery 13.42 V
+12-12 11:32:45.817  1004  1262 I DeepCharge: auto flywheel: t 6.1 s, target 2292, actual 514, power 1.00 (integral +0.00), battery 13.42 V
+12-12 11:32:46.037  1004  1262 I DeepCharge: auto flywheel: t 6.3 s, target 2292, actual 1114, power 0.98 (integral +0.00), battery 12.19 V
+12-12 11:32:46.251  1004  1262 I DeepCharge: auto flywheel: t 6.5 s, target 2292, actual 1543, power 0.80 (integral +0.00), battery 12.52 V
+12-12 11:32:46.449  1004  1262 I DeepCharge: auto flywheel: t 6.7 s, target 2292, actual 1843, power 0.66 (integral +0.00), battery 12.94 V
+12-12 11:32:46.661  1004  1262 I DeepCharge: auto flywheel: t 6.9 s, target 2292, actual 2014, power 0.59 (integral +0.00), battery 12.94 V
+12-12 11:32:46.884  1004  1262 I DeepCharge: auto flywheel: t 7.1 s, target 2292, actual 2143, power 0.55 (integral +0.02), battery 13.09 V
+12-12 11:32:47.086  1004  1262 I DeepCharge: auto flywheel: t 7.3 s, target 2292, actual 2186, power 0.54 (integral +0.03), battery 13.16 V
+12-12 11:32:47.299  1004  1262 I DeepCharge: auto flywheel: t 7.5 s, target 2292, actual 2271, power 0.53 (integral +0.03), battery 13.20 V
+12-12 11:32:47.458  1004  1262 I DeepCharge: auto spin-up preloads: 2253 of 2292 RPM after 1.9 s
+12-12 11:32:47.518  1004  1262 I DeepCharge: auto flywheel: t 7.8 s, target 2292, actual 2271, power 0.51 (integral +0.03), battery 13.23 V
+12-12 11:32:47.737  1004  1262 I DeepCharge: auto flywheel: t 8.0 s, target 2292, actual 2271, power 0.51 (integral +0.03), battery 13.23 V
+12-12 11:32:47.923  1004  1262 I DeepCharge: auto shot 1: flywheel 2308 as the ball hit (target 2292)
+12-12 11:32:47.944  1004  1262 I DeepCharge: auto flywheel: t 8.2 s, target 2292, actual 2143, power 0.54 (integral +0.03), battery 12.85 V
+12-12 11:32:48.162  1004  1262 I DeepCharge: auto flywheel: t 8.4 s, target 2292, actual 2229, power 0.54 (integral +0.04), battery 12.98 V
+12-12 11:32:48.380  1004  1262 I DeepCharge: auto flywheel: t 8.6 s, target 2292, actual 2229, power 0.53 (integral +0.04), battery 12.88 V
+12-12 11:32:48.598  1004  1262 I DeepCharge: auto flywheel: t 8.8 s, target 2292, actual 2229, power 0.56 (integral +0.05), battery 12.81 V
+12-12 11:32:48.802  1004  1262 I DeepCharge: auto flywheel: t 9.0 s, target 2292, actual 2186, power 0.56 (integral +0.05), battery 12.81 V
+12-12 11:32:49.012  1004  1262 I DeepCharge: auto flywheel: t 9.3 s, target 2292, actual 2229, power 0.56 (integral +0.06), battery 12.82 V
+12-12 11:32:49.232  1004  1262 I DeepCharge: auto flywheel: t 9.5 s, target 2292, actual 2314, power 0.50 (integral +0.03), battery 12.84 V
+12-12 11:32:49.445  1004  1262 I DeepCharge: auto flywheel: t 9.7 s, target 2292, actual 2357, power 0.48 (integral +0.03), battery 13.05 V
+12-12 11:32:49.658  1004  1262 I DeepCharge: auto flywheel: t 9.9 s, target 2292, actual 2357, power 0.48 (integral +0.03), battery 12.97 V
+12-12 11:32:49.861  1004  1262 I DeepCharge: auto flywheel: t 10.1 s, target 2292, actual 2357, power 0.49 (integral +0.02), battery 12.97 V
+12-12 11:32:50.078  1004  1262 I DeepCharge: auto flywheel: t 10.3 s, target 2292, actual 2400, power 0.45 (integral +0.02), battery 12.93 V
+12-12 11:32:50.289  1004  1262 I DeepCharge: auto shot 2: flywheel 2348 as the ball hit (target 2292)
+12-12 11:32:50.293  1004  1262 I DeepCharge: auto flywheel: t 10.5 s, target 2292, actual 2186, power 0.52 (integral +0.02), battery 13.07 V
+12-12 11:32:50.494  1004  1262 I DeepCharge: auto flywheel: t 10.7 s, target 2292, actual 2229, power 0.53 (integral +0.02), battery 12.81 V
+12-12 11:32:50.693  1004  1262 I DeepCharge: auto flywheel: t 10.9 s, target 2292, actual 2271, power 0.51 (integral +0.02), battery 12.91 V
+12-12 11:32:50.906  1004  1262 I DeepCharge: auto flywheel: t 11.2 s, target 2292, actual 2314, power 0.49 (integral +0.02), battery 12.91 V
+12-12 11:32:51.125  1004  1262 I DeepCharge: auto flywheel: t 11.4 s, target 2292, actual 2314, power 0.49 (integral +0.02), battery 12.89 V
+12-12 11:32:51.341  1004  1262 I DeepCharge: auto flywheel: t 11.6 s, target 2292, actual 2357, power 0.48 (integral +0.02), battery 12.86 V
+12-12 11:32:51.544  1004  1262 I DeepCharge: auto flywheel: t 11.8 s, target 2292, actual 2357, power 0.47 (integral +0.02), battery 12.96 V
+12-12 11:32:51.750  1004  1262 I DeepCharge: auto flywheel: t 12.0 s, target 2292, actual 2314, power 0.49 (integral +0.01), battery 12.89 V
+12-12 11:32:51.970  1004  1262 I DeepCharge: auto flywheel: t 12.2 s, target 2292, actual 2314, power 0.48 (integral +0.01), battery 12.89 V
+12-12 11:32:52.172  1004  1262 I DeepCharge: auto flywheel: t 12.4 s, target 2292, actual 2314, power 0.47 (integral +0.01), battery 12.87 V
+12-12 11:32:52.383  1004  1262 I DeepCharge: auto flywheel: t 12.6 s, target 2292, actual 2314, power 0.47 (integral +0.01), battery 13.08 V
+12-12 11:32:52.592  1004  1262 I DeepCharge: auto flywheel: t 12.8 s, target 2292, actual 2314, power 0.48 (integral +0.01), battery 12.94 V
+12-12 11:32:52.787  1004  1262 I DeepCharge: auto volley preloads: 2 of 4 shots in 5.3 s (no ball for 2.5 s) -> EJECT while driving
+12-12 11:32:52.788  1004  1262 I DeepCharge: auto eject start: intake EJECT (under it: INTAKE), transport REVERSE (under it: FEED / FEED)
+12-12 11:32:52.814  1004  1262 I DeepCharge: auto flywheel: t 13.1 s, target 2292, actual 2271, power 0.47 (integral +0.00), battery 13.00 V
+12-12 11:32:52.877  1004  1262 I DeepCharge: auto shot: load 1 at x 134.0 -> 35 in: 2312 RPM (KV 0.000217, KI 0.0003), hood 25 deg (servo 0.653) [trim +0 deg, +25 RPM]
+12-12 11:32:53.025  1004  1262 I DeepCharge: auto flywheel: t 13.3 s, target 2312, actual 2271, power 0.50 (integral +0.00), battery 13.00 V
+12-12 11:32:53.244  1004  1262 I DeepCharge: auto flywheel: t 13.5 s, target 2312, actual 2271, power 0.60 (integral +0.01), battery 10.54 V
+12-12 11:32:53.465  1004  1262 I DeepCharge: auto flywheel: t 13.7 s, target 2312, actual 2314, power 0.53 (integral +0.01), battery 11.91 V
+12-12 11:32:53.490  1004  1262 I DeepCharge: auto drive 'off the wall': reached the end after 0.6 s (power 0.20, moved 0.4 in in the last 36 ms)
+12-12 11:32:53.681  1004  1262 I DeepCharge: auto flywheel: t 13.9 s, target 2312, actual 2357, power 0.48 (integral +0.00), battery 12.69 V
+12-12 11:32:53.905  1004  1262 I DeepCharge: auto flywheel: t 14.2 s, target 2312, actual 2314, power 0.55 (integral +0.00), battery 11.43 V
+12-12 11:32:54.128  1004  1262 I DeepCharge: auto flywheel: t 14.4 s, target 2312, actual 2357, power 0.52 (integral +0.00), battery 12.14 V
+12-12 11:32:54.290  1004  1262 I DeepCharge: auto eject end after 1.5 s: intake back to INTAKE, transport FEED / HOLD
+12-12 11:32:54.364  1004  1262 I DeepCharge: auto flywheel: t 14.6 s, target 2312, actual 2314, power 0.53 (integral +0.00), battery 11.96 V
+12-12 11:32:54.567  1004  1262 I DeepCharge: auto flywheel: t 14.8 s, target 2312, actual 2314, power 0.53 (integral +0.00), battery 11.96 V
+12-12 11:32:54.779  1004  1262 I DeepCharge: auto flywheel: t 15.0 s, target 2312, actual 2314, power 0.50 (integral +0.00), battery 12.50 V
+12-12 11:32:54.985  1004  1262 I DeepCharge: auto flywheel: t 15.2 s, target 2312, actual 2314, power 0.50 (integral +0.00), battery 12.43 V
+12-12 11:32:55.188  1004  1262 I DeepCharge: auto flywheel: t 15.4 s, target 2312, actual 2314, power 0.51 (integral -0.00), battery 12.28 V
+12-12 11:32:55.254  1004  1262 I DeepCharge: auto drive 'curving to the flower': reached the end after 1.7 s (power 0.17, moved 0.4 in in the last 26 ms)
+12-12 11:32:55.390  1004  1262 I DeepCharge: auto flywheel: t 15.6 s, target 2312, actual 2400, power 0.47 (integral -0.00), battery 12.28 V
+12-12 11:32:55.613  1004  1262 I DeepCharge: auto flywheel: t 15.9 s, target 2312, actual 2314, power 0.46 (integral -0.01), battery 12.93 V
+12-12 11:32:55.829  1004  1262 I DeepCharge: auto flywheel: t 16.1 s, target 2312, actual 2357, power 0.45 (integral -0.01), battery 13.03 V
+12-12 11:32:56.029  1004  1262 I DeepCharge: auto flywheel: t 16.3 s, target 2312, actual 2314, power 0.47 (integral -0.01), battery 13.02 V
+12-12 11:32:56.233  1004  1262 I DeepCharge: auto flywheel: t 16.5 s, target 2312, actual 2314, power 0.47 (integral -0.01), battery 13.02 V
+12-12 11:32:56.447  1004  1262 I DeepCharge: auto flywheel: t 16.7 s, target 2312, actual 2314, power 0.47 (integral -0.01), battery 13.02 V
+12-12 11:32:56.658  1004  1262 I DeepCharge: auto flywheel: t 16.9 s, target 2312, actual 2314, power 0.54 (integral -0.01), battery 11.33 V
+12-12 11:32:56.874  1004  1262 I DeepCharge: auto flywheel: t 17.1 s, target 2312, actual 2314, power 0.49 (integral -0.01), battery 12.47 V
+12-12 11:32:57.085  1004  1262 I DeepCharge: auto flywheel: t 17.3 s, target 2312, actual 2314, power 0.53 (integral -0.01), battery 11.13 V
+12-12 11:32:57.297  1004  1262 I DeepCharge: auto flywheel: t 17.5 s, target 2312, actual 2314, power 0.59 (integral -0.01), battery 10.35 V
+12-12 11:32:57.501  1004  1262 I DeepCharge: auto flywheel: t 17.8 s, target 2312, actual 2400, power 0.55 (integral -0.02), battery 10.35 V
+12-12 11:32:57.589  1004  1262 I DeepCharge: auto drive stalled: backward 11.0 in, pushing (power 0.20) but moved < 0.5 in for 500 ms; leaving after 1.2 s
+12-12 11:32:57.660  1004  1262 I DeepCharge: auto drive 'backward 11.0 in': STALLED after 1.3 s (power 0.20, moved 0.3 in in the last 586 ms)
+12-12 11:32:57.730  1004  1262 I DeepCharge: auto flywheel: t 18.0 s, target 2312, actual 2400, power 0.55 (integral -0.02), battery 10.41 V
+12-12 11:32:57.946  1004  1262 I DeepCharge: auto flywheel: t 18.2 s, target 2312, actual 2400, power 0.44 (integral -0.02), battery 12.61 V
+12-12 11:32:58.147  1004  1262 I DeepCharge: auto flywheel: t 18.4 s, target 2312, actual 2357, power 0.43 (integral -0.03), battery 12.81 V
+12-12 11:32:58.356  1004  1262 I DeepCharge: auto flywheel: t 18.6 s, target 2312, actual 2314, power 0.46 (integral -0.03), battery 12.72 V
+12-12 11:32:58.568  1004  1262 I DeepCharge: auto flywheel: t 18.8 s, target 2312, actual 2271, power 0.48 (integral -0.03), battery 12.72 V
+12-12 11:32:58.787  1004  1262 I DeepCharge: auto flywheel: t 19.0 s, target 2312, actual 2271, power 0.48 (integral -0.03), battery 12.76 V
+12-12 11:32:58.989  1004  1262 I DeepCharge: auto flywheel: t 19.2 s, target 2312, actual 2271, power 0.48 (integral -0.03), battery 12.80 V
+12-12 11:32:59.208  1004  1262 I DeepCharge: auto flywheel: t 19.5 s, target 2312, actual 2229, power 0.56 (integral -0.02), battery 11.45 V
+12-12 11:32:59.345  1004  1262 I DeepCharge: auto drive 'forward 10.0 in': reached the end after 0.5 s (power 0.20, moved 0.7 in in the last 47 ms)
+12-12 11:32:59.411  1004  1262 I DeepCharge: auto: intake off after flower 1, until the shooting spot
+12-12 11:32:59.412  1004  1262 I DeepCharge: auto: transportLeft off after flower 1, until the shooting spot
+12-12 11:32:59.431  1004  1262 I DeepCharge: auto flywheel: t 19.7 s, target 2312, actual 2314, power 0.47 (integral -0.02), battery 12.64 V
+12-12 11:32:59.648  1004  1262 I DeepCharge: auto flywheel: t 19.9 s, target 2312, actual 2314, power 0.46 (integral -0.02), battery 13.03 V
+12-12 11:32:59.867  1004  1262 I DeepCharge: auto flywheel: t 20.1 s, target 2312, actual 2271, power 0.47 (integral -0.02), battery 13.03 V
+12-12 11:33:00.080  1004  1262 I DeepCharge: auto flywheel: t 20.3 s, target 2312, actual 2314, power 0.47 (integral -0.02), battery 13.05 V
+12-12 11:33:00.297  1004  1262 I DeepCharge: auto flywheel: t 20.5 s, target 2312, actual 2271, power 0.48 (integral -0.02), battery 13.06 V
+12-12 11:33:00.505  1004  1262 I DeepCharge: auto flywheel: t 20.8 s, target 2312, actual 2271, power 0.48 (integral -0.02), battery 13.08 V
+12-12 11:33:00.728  1004  1262 I DeepCharge: auto flywheel: t 21.0 s, target 2312, actual 2229, power 0.58 (integral -0.02), battery 10.72 V
+12-12 11:33:00.945  1004  1262 I DeepCharge: auto flywheel: t 21.2 s, target 2312, actual 2271, power 0.53 (integral -0.01), battery 11.93 V
+12-12 11:33:01.173  1004  1262 I DeepCharge: auto flywheel: t 21.4 s, target 2312, actual 2314, power 0.53 (integral -0.01), battery 11.93 V
+12-12 11:33:01.378  1004  1262 I DeepCharge: auto flywheel: t 21.6 s, target 2312, actual 2314, power 0.50 (integral -0.01), battery 12.19 V
+12-12 11:33:01.587  1004  1262 I DeepCharge: auto flywheel: t 21.8 s, target 2312, actual 2357, power 0.50 (integral -0.01), battery 12.25 V
+12-12 11:33:01.813  1004  1262 I DeepCharge: auto flywheel: t 22.1 s, target 2312, actual 2271, power 0.50 (integral -0.01), battery 12.35 V
+12-12 11:33:02.024  1004  1262 I DeepCharge: auto drive 'crossing (high, past the hive)': reached the end after 1.5 s (power 0.05, moved 0.3 in in the last 45 ms)
+12-12 11:33:02.043  1004  1262 I DeepCharge: auto flywheel: t 22.3 s, target 2312, actual 2357, power 0.46 (integral -0.01), battery 12.97 V
+12-12 11:33:02.244  1004  1262 I DeepCharge: auto flywheel: t 22.5 s, target 2312, actual 2314, power 0.47 (integral -0.01), battery 12.97 V
+12-12 11:33:02.452  1004  1262 I DeepCharge: auto flywheel: t 22.7 s, target 2312, actual 2314, power 0.53 (integral -0.01), battery 11.47 V
+12-12 11:33:02.679  1004  1262 I DeepCharge: auto flywheel: t 22.9 s, target 2312, actual 2314, power 0.49 (integral -0.01), battery 12.56 V
+12-12 11:33:02.890  1004  1262 I DeepCharge: auto flywheel: t 23.1 s, target 2312, actual 2314, power 0.49 (integral -0.01), battery 12.57 V
+12-12 11:33:03.092  1004  1262 I DeepCharge: auto flywheel: t 23.3 s, target 2312, actual 2314, power 0.49 (integral -0.01), battery 12.57 V
+12-12 11:33:03.312  1004  1262 I DeepCharge: auto flywheel: t 23.6 s, target 2312, actual 2314, power 0.49 (integral -0.01), battery 12.54 V
+12-12 11:33:03.527  1004  1262 I DeepCharge: auto flywheel: t 23.8 s, target 2312, actual 2314, power 0.48 (integral -0.01), battery 12.60 V
+12-12 11:33:03.744  1004  1262 I DeepCharge: auto flywheel: t 24.0 s, target 2312, actual 2314, power 0.47 (integral -0.01), battery 12.52 V
+12-12 11:33:03.809  1004  1262 I DeepCharge: auto drive 'curving to the shooting spot': reached the end after 1.7 s (power 0.21, moved 0.4 in in the last 26 ms)
+12-12 11:33:03.911  1004  1262 I DeepCharge: auto spin-up load1: 2312 of 2312 RPM after 0.1 s
+12-12 11:33:03.950  1004  1262 I DeepCharge: auto flywheel: t 24.2 s, target 2312, actual 2314, power 0.48 (integral -0.01), battery 12.74 V
+12-12 11:33:04.171  1004  1262 I DeepCharge: auto flywheel: t 24.4 s, target 2312, actual 2314, power 0.50 (integral -0.01), battery 12.74 V
+12-12 11:33:04.345  1004  1262 I DeepCharge: auto shot 3: flywheel 2304 as the ball hit (target 2312)
+12-12 11:33:04.393  1004  1262 I DeepCharge: auto flywheel: t 24.6 s, target 2312, actual 2186, power 0.53 (integral -0.01), battery 12.87 V
+12-12 11:33:04.606  1004  1262 I DeepCharge: auto flywheel: t 24.9 s, target 2312, actual 2229, power 0.50 (integral -0.00), battery 12.83 V
+12-12 11:33:04.810  1004  1262 I DeepCharge: auto flywheel: t 25.1 s, target 2312, actual 2186, power 0.52 (integral +0.00), battery 12.83 V
+12-12 11:33:05.028  1004  1262 I DeepCharge: auto flywheel: t 25.3 s, target 2312, actual 2186, power 0.53 (integral +0.01), battery 12.84 V
+12-12 11:33:05.230  1004  1262 I DeepCharge: auto flywheel: t 25.5 s, target 2312, actual 2271, power 0.52 (integral +0.02), battery 12.84 V
+12-12 11:33:05.444  1004  1262 I DeepCharge: auto flywheel: t 25.7 s, target 2312, actual 2314, power 0.47 (integral -0.01), battery 12.88 V
+12-12 11:33:05.643  1004  1262 I DeepCharge: auto flywheel: t 25.9 s, target 2312, actual 2271, power 0.47 (integral -0.01), battery 12.91 V
+12-12 11:33:05.858  1004  1262 I DeepCharge: auto shot 4: flywheel 2300 as the ball hit (target 2312)
+12-12 11:33:05.860  1004  1262 I DeepCharge: auto flywheel: t 26.1 s, target 2312, actual 2186, power 0.53 (integral -0.01), battery 12.90 V
+12-12 11:33:06.060  1004  1262 I DeepCharge: auto flywheel: t 26.3 s, target 2312, actual 2186, power 0.52 (integral -0.00), battery 12.88 V
+12-12 11:33:06.265  1004  1262 I DeepCharge: auto flywheel: t 26.5 s, target 2312, actual 2271, power 0.51 (integral +0.00), battery 12.88 V
+12-12 11:33:06.473  1004  1262 I DeepCharge: auto flywheel: t 26.7 s, target 2312, actual 2271, power 0.49 (integral -0.01), battery 12.88 V
+12-12 11:33:06.677  1004  1262 I DeepCharge: auto flywheel: t 26.9 s, target 2312, actual 2314, power 0.48 (integral -0.01), battery 12.91 V
+12-12 11:33:06.888  1004  1262 I DeepCharge: auto flywheel: t 27.1 s, target 2312, actual 2314, power 0.48 (integral -0.01), battery 12.90 V
+12-12 11:33:07.095  1004  1262 I DeepCharge: auto flywheel: t 27.3 s, target 2312, actual 2314, power 0.48 (integral -0.01), battery 12.91 V
+12-12 11:33:07.310  1004  1262 I DeepCharge: auto flywheel: t 27.6 s, target 2312, actual 2314, power 0.46 (integral -0.01), battery 12.91 V
+12-12 11:33:07.464  1004  1262 I DeepCharge: auto volley load1: 2 of 4 shots in 3.5 s (no ball for 1.6 s) -> EJECT while driving
+12-12 11:33:07.465  1004  1262 I DeepCharge: auto eject start: intake EJECT (under it: INTAKE), transport REVERSE (under it: FEED / FEED)
+12-12 11:33:07.529  1004  1262 I DeepCharge: auto flywheel: t 27.8 s, target 2312, actual 2314, power 0.49 (integral -0.01), battery 12.94 V
+12-12 11:33:07.739  1004  1262 I DeepCharge: auto flywheel: t 28.0 s, target 2312, actual 2271, power 0.51 (integral -0.00), battery 12.61 V
+12-12 11:33:07.956  1004  1262 I DeepCharge: auto flywheel: t 28.2 s, target 2312, actual 2229, power 0.58 (integral -0.00), battery 11.35 V
+12-12 11:33:08.179  1004  1262 I DeepCharge: auto flywheel: t 28.4 s, target 2312, actual 2314, power 0.51 (integral -0.00), battery 12.19 V
+12-12 11:33:08.200  1004  1262 I DeepCharge: auto drive 'forward 12.0 in': reached the end after 0.6 s (power 0.07, moved 0.1 in in the last 35 ms)
+12-12 11:33:08.396  1004  1262 I DeepCharge: auto flywheel: t 28.6 s, target 2312, actual 2314, power 0.49 (integral -0.00), battery 12.73 V
+12-12 11:33:08.609  1004  1262 I DeepCharge: auto flywheel: t 28.9 s, target 2312, actual 2314, power 0.47 (integral -0.00), battery 12.73 V
+12-12 11:33:08.828  1004  1262 I DeepCharge: auto flywheel: t 29.1 s, target 2312, actual 2314, power 0.50 (integral -0.00), battery 12.35 V
+12-12 11:33:08.977  1004  1262 I DeepCharge: auto eject end after 1.5 s: intake back to INTAKE, transport FEED / HOLD
+12-12 11:33:09.028  1004  1262 I DeepCharge: auto flywheel: t 29.3 s, target 2312, actual 2314, power 0.54 (integral -0.00), battery 11.75 V
+12-12 11:33:09.240  1004  1262 I DeepCharge: auto flywheel: t 29.5 s, target 2312, actual 2357, power 0.50 (integral -0.00), battery 12.28 V
+12-12 11:33:09.456  1004  1262 I DeepCharge: auto flywheel: t 29.7 s, target 2312, actual 2314, power 0.53 (integral -0.00), battery 11.74 V
+12-12 11:33:09.544  1004  1262 I DeepCharge: auto drive 'to the second flower spot': reached the end after 1.0 s (power 0.27, moved 0.4 in in the last 41 ms)
+12-12 11:33:09.660  1004  1262 I DeepCharge: auto flywheel: t 29.9 s, target 2312, actual 2357, power 0.51 (integral -0.01), battery 11.74 V
+12-12 11:33:09.880  1004  1262 I DeepCharge: auto flywheel: t 30.1 s, target 2312, actual 2357, power 0.46 (integral -0.01), battery 12.80 V
+12-12 11:33:10.086  1004  1262 I DeepCharge: auto flywheel: t 30.3 s, target 2312, actual 2357, power 0.46 (integral -0.01), battery 12.87 V
+12-12 11:33:10.297  1004  1262 I DeepCharge: auto flywheel: t 30.5 s, target 2312, actual 2357, power 0.45 (integral -0.01), battery 12.89 V
+12-12 11:33:10.517  1004  1262 I DeepCharge: auto flywheel: t 30.8 s, target 2312, actual 2271, power 0.49 (integral -0.01), battery 12.91 V
+12-12 11:33:10.554  1004  1262 I DeepCharge: auto shot 5: flywheel 2339 as the ball hit (target 2312)  OUTSIDE A VOLLEY (picking up?)
+12-12 11:33:10.737  1004  1262 I DeepCharge: auto flywheel: t 31.0 s, target 2312, actual 2314, power 0.49 (integral -0.02), battery 12.42 V
+12-12 11:33:10.949  1004  1262 I DeepCharge: auto flywheel: t 31.2 s, target 2312, actual 2357, power 0.49 (integral -0.02), battery 12.42 V
+12-12 11:33:11.157  1004  1262 I DeepCharge: auto flywheel: t 31.4 s, target 2312, actual 2357, power 0.49 (integral -0.02), battery 11.87 V
+12-12 11:33:11.204  1004  1262 I DeepCharge: auto drive 'forward 12.0 in': reached the end after 0.6 s (power 0.07, moved 0.1 in in the last 34 ms)
+12-12 11:33:11.361  1004  1262 I DeepCharge: auto shot: flower 2 (126, 90), heading -149 -> 34 in: 2260 RPM (KV 0.000217, KI 0.0003), hood 27 deg (servo 0.660) [trim +2 deg, -25 RPM]
+12-12 11:33:11.374  1004  1262 I DeepCharge: auto flywheel: t 31.6 s, target 2260, actual 2357, power 0.42 (integral -0.02), battery 12.83 V
+12-12 11:33:11.597  1004  1262 I DeepCharge: auto flywheel: t 31.8 s, target 2260, actual 2271, power 0.46 (integral -0.03), battery 12.16 V
+12-12 11:33:11.709  1004  1262 I DeepCharge: flower shot: turned to 210.9 deg (wanted -148.5), 0.7 in from the spot (backed up 5 in), after 0.3 s
+12-12 11:33:11.827  1004  1262 I DeepCharge: auto flywheel: t 32.1 s, target 2260, actual 2314, power 0.43 (integral -0.03), battery 12.85 V
+12-12 11:33:11.853  1004  1262 I DeepCharge: auto spin-up load2 at flower: 2319 of 2260 RPM after 0.1 s
+12-12 11:33:12.046  1004  1262 I DeepCharge: auto flywheel: t 32.3 s, target 2260, actual 2314, power 0.42 (integral -0.03), battery 12.85 V
+12-12 11:33:12.259  1004  1262 I DeepCharge: auto flywheel: t 32.5 s, target 2260, actual 2271, power 0.44 (integral -0.04), battery 12.87 V
+12-12 11:33:12.474  1004  1262 I DeepCharge: auto flywheel: t 32.7 s, target 2260, actual 2271, power 0.43 (integral -0.04), battery 12.88 V
+12-12 11:33:12.685  1004  1262 I DeepCharge: auto flywheel: t 32.9 s, target 2260, actual 2271, power 0.43 (integral -0.04), battery 12.88 V
+12-12 11:33:12.880  1004  1262 I DeepCharge: auto shot 6: flywheel 2250 as the ball hit (target 2260)
+12-12 11:33:12.900  1004  1262 I DeepCharge: auto flywheel: t 33.1 s, target 2260, actual 2100, power 0.49 (integral -0.04), battery 12.86 V
+12-12 11:33:13.113  1004  1262 I DeepCharge: auto flywheel: t 33.4 s, target 2260, actual 2186, power 0.49 (integral -0.03), battery 12.83 V
+12-12 11:33:13.314  1004  1262 I DeepCharge: auto flywheel: t 33.6 s, target 2260, actual 2229, power 0.46 (integral -0.03), battery 12.83 V
+12-12 11:33:13.519  1004  1262 I DeepCharge: auto flywheel: t 33.8 s, target 2260, actual 2229, power 0.43 (integral -0.04), battery 12.88 V
+12-12 11:33:13.550  1004  1262 I DeepCharge: auto: 28.0 s -- PARK NOW, dropping 'shooting load 2 from flower 2' at 126.1, 90.0, 211
+12-12 11:33:15.060  1004  1262 I DeepCharge: auto drive 'parking (forced at 28.0 s)': reached the end after 1.5 s (power 0.09, moved 0.3 in in the last 28 ms)
+12-12 11:33:15.521  1004  1211 V Robocol : received command: CMD_INIT_OP_MODE(11967) $Stop$Robot$
+12-12 11:33:15.560  1004  1262 V RobotCore: nack rec'd mod=173 msg#=0 ref#=0 reason=CANCELLED_FOR_SAFETY:259
+12-12 11:33:15.561  1004  1262 V RobotCore: nack rec'd mod=173 msg#=0 ref#=0 reason=CANCELLED_FOR_SAFETY:259
+12-12 11:33:15.562  1004  1262 V RobotCore: nack rec'd mod=173 msg#=0 ref#=0 reason=CANCELLED_FOR_SAFETY:259
+12-12 11:33:15.564  1004  1262 V RobotCore: nack rec'd mod=173 msg#=0 ref#=0 reason=CANCELLED_FOR_SAFETY:259
+12-12 11:33:15.575  1004  1262 V RobotCore: thread: ...terminating 'OpModeThread'
+12-12 11:33:15.579  1004  1236 I RobotCore: Attempting to switch to OpMode $Stop$Robot$
+12-12 11:33:15.582  1004  1236 I RobotCore: ******************** STOP - OPMODE /storage/emulated/0/FIRST/matchlogs/Match-0-1_RED_MAIN_-_Flower_Shoot.txt ********************
+12-12 11:33:15.589  1004  1236 D HardwareMap: Clearing which device instances have been retrieved
+12-12 11:33:15.589  1004  1263 I RobotCore: saving match logcat to /storage/emulated/0/FIRST/matchlogs/Match-0-1_RED_MAIN_-_Flower_Shoot.txt
+12-12 11:33:15.589  1004  1263 I RobotCore: logging command line: exec logcat -d -T '12-12 11:32:38.000' -f '/storage/emulated/0/FIRST/matchlogs/Match-0-1_RED_MAIN_-_Flower_Shoot.txt' -n4 -v threadtime UsbRequestJNI:S UsbRequest:S art:W ThreadPool:W System:W ExtendedExtractor:W OMXClient:W MediaPlayer:W dalvikvm:W  *:V
+12-12 11:33:15.591  1004  1236 D HardwareMap: Clearing which device instances have been retrieved
+12-12 11:33:15.596  1004  1266 V RobotCore: thread: 'OpModeThread' starting...
+12-12 11:33:15.608  1004  1222 V Robocol : sending CMD_NOTIFY_INIT_OP_MODE(26160), attempt: 0
+12-12 11:33:15.609  1004  1222 V Robocol : sending CMD_NOTIFY_RUN_OP_MODE(26162), attempt: 0
+12-12 11:33:15.604  1264  1264 I sh      : type=1400 audit(0.0:124): avc: denied { read } for name="/" dev="rootfs" ino=1 scontext=u:r:untrusted_app:s0:c512,c768 tcontext=u:object_r:rootfs:s0 tclass=dir permissive=1
+12-12 11:33:15.604  1264  1264 I sh      : type=1400 audit(0.0:125): avc: denied { open } for path="/" dev="rootfs" ino=1 scontext=u:r:untrusted_app:s0:c512,c768 tcontext=u:object_r:rootfs:s0 tclass=dir permissive=1
