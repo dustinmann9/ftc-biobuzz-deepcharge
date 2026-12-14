@@ -1,0 +1,25 @@
+Q4 (R17)
+hhh.    hhmh.   hhh.  |  m(no flywheel speed) mh.   h.       hhh    hh    h.   hhh.     hhm
+
+Q11 (R15)
+hhhh    hhh   hhh.     |  m(no flywheel)mhh.    hmh.    hh.      mhm.    hhhh.   m.    
+
+
+Q17 (R16)
+hhhh  hhh  hhh  |  hh.   hhh  hh.    hh.   hh.  m   hhhh  hh
+
+Q24 (R12)
+hhhh   hh.  hhhh.   |.  h  h.  hhmhh.   (messed up pinpoint).  m. 
+
+
+Q37 (R13)
+hhh.   hh (stopped) |   hh.   mm.   hhm (tipping hive)    mhhh.    hhhh.   hh.  
+
+
+
+P1 (A3 vs A6)
+hhhh.  hhh.  hmh  |  hh.   hmhh.  hhhm. hmhh.    hhh.   h.  
+
+
+P2 (A5 vs A6) -- defensive bot blocked us a lot
+hhm(no tip)   mmmm mmmm.  |    mh.   mh.  m.  mhm.   mm.   hh. 
