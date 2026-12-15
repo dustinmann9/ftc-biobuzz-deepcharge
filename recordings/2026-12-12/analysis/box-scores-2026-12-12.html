@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Box Scores · Wu League 2026-12-12</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Line score: one row per match, one column per volley ("inning"); stats table below. */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --ink:#17212b; --muted:#5d6b78; --faint:#c9d1d9; --grid:#e3e8ed; --mat:#eef1f4;
+  --red:#c6363c; --blue:#2f63b8; --hit:#1f8a4c; --miss:#d0342c; --hitsoft:#e3f2e9; --misssoft:#fbe4e2;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Barlow",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#11161b; --panel:#182028; --ink:#e6ebf0; --muted:#97a5b3; --faint:#3a4652; --grid:#26313b; --mat:#1d262f;
+  --red:#e0575c; --blue:#6f9be6; --hit:#3fbf74; --miss:#ff6b5f; --hitsoft:#183326; --misssoft:#3a2124; color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+header{display:grid;gap:6px}
+.eyebrow{font-family:var(--display);font-weight:600;letter-spacing:.12em;text-transform:uppercase;font-size:13px;color:var(--muted)}
+h1{font-family:var(--display);font-weight:700;font-size:44px;line-height:1;margin:0}
+h2{font-family:var(--display);font-weight:600;font-size:21px;margin:0;letter-spacing:.02em}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:6px}
+.kpi{display:grid}
+.kpi b{font-family:var(--display);font-weight:700;font-size:30px;line-height:1.05}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--grid);border-radius:10px;padding:16px;display:grid;gap:10px;min-width:0}
+.cap{color:var(--muted);font-size:13.5px;max-width:78ch;margin:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}
+th,td{padding:6px 7px;border-bottom:1px solid var(--grid);white-space:nowrap;text-align:center}
+thead th{font-family:var(--display);font-weight:600;letter-spacing:.04em;color:var(--muted);font-size:13.5px}
+tr.grp th{font-size:12px;text-transform:uppercase;letter-spacing:.12em;border-bottom:2px solid var(--faint);padding-bottom:3px}
+th.mt{text-align:left;font-family:var(--display);font-weight:700;font-size:19px;color:var(--ink)}
+thead th.mt{font-size:13.5px;font-weight:600;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.dot.red{background:var(--red)} .dot.blue{background:var(--blue)} .dot.none{background:none;box-shadow:inset 0 0 0 1.5px var(--faint)}
+td.al{color:var(--muted);font-size:13px;text-align:left}
+td.v{font-family:var(--mono);font-size:12.5px;min-width:44px;vertical-align:top}
+td.v b{font-weight:500;display:block}
+td.v .p{display:flex;gap:2px;justify-content:center;margin-top:3px}
+td.v .p i{width:6px;height:6px;border-radius:50%}
+i.h{background:var(--hit)} i.m{background:none;box-shadow:inset 0 0 0 1.5px var(--miss)}
+td.v.zero b{color:var(--miss)}
+td.v.empty{color:var(--faint)}
+td.v small,td.t small{display:block;font-family:var(--mono);font-size:11px;color:var(--muted)}
+td.t{font-family:var(--mono);font-size:13.5px;background:var(--mat);vertical-align:top}
+td.t b{font-weight:500;display:block}
+td.t.all b{font-weight:700}
+th.t{background:var(--mat)}
+th.gA{border-left:2px solid var(--faint)} th.gT{border-left:2px solid var(--faint)}
+td.v:nth-child(3), td.v:nth-child(7), th.v:nth-child(3), th.v:nth-child(7){border-left:2px solid var(--faint)}
+tr.tot th,tr.tot td{border-top:2px solid var(--ink);border-bottom:none}
+tr.tot td.v small{margin-top:2px}
+td.lk a{color:var(--ink);font-size:13px}
+.nolog{color:var(--muted);font-size:12.5px}
+td[data-tip]{cursor:default}
+td[data-tip]:hover{outline:2px solid var(--ink);outline-offset:-2px;border-radius:3px}
+.st td{font-family:var(--mono);font-size:13px}
+.st td.hl{font-weight:500;color:var(--ink)}
+.st td.nt{font-family:var(--body);text-align:left;color:var(--muted);white-space:normal;min-width:200px;font-size:13px}
+.st thead th:last-child{text-align:left}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+#tip{position:fixed;z-index:5;pointer-events:none;background:var(--panel);color:var(--ink);border:1px solid var(--faint);border-radius:8px;padding:8px 10px;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.18);max-width:260px}
+#tip .h{font-family:var(--display);font-weight:600;font-size:15px}
+#tip .k{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Wu League · 2026-12-12 · Deep Charge</div>
+  <h1>Box Scores</h1>
+  <div class="kpis">
+    <div class="kpi"><b>135/172</b><span>pollen made, 7 matches (78%)</span></div>
+    <div class="kpi"><b>55/66 (83%)</b><span>Autonomous</span></div>
+    <div class="kpi"><b>80/106 (75%)</b><span>TeleOp</span></div>
+  </div>
+</header>
+
+<section class="panel">
+  <h2>Line score</h2>
+  <p class="cap">Each column is one volley, read left to right like innings: the three auto volleys, then each TeleOp shooting group in order. Cells show makes/shots, with one pip per shot in the order fired.</p>
+  <div class="legend"><span><i class="h"></i>make</span><span><i class="m" style="box-shadow:inset 0 0 0 1.5px var(--miss)"></i>miss</span><span><span class="dot red" style="margin:0"></span>red alliance</span><span><span class="dot blue" style="margin:0"></span>blue alliance</span><span><span class="dot none" style="margin:0"></span>alliance not logged</span></div>
+  <div class="scroll"><table class="ls">
+    <thead><tr class="grp"><th colspan="2"></th><th colspan="4" class="gA">Autonomous</th><th colspan="9" class="gT">TeleOp</th><th colspan="2"></th></tr><tr><th class="mt">Match</th><th class="al">Alliance</th><th class="v" title="Preloads">Preloads</th><th class="v" title="Load 1">Load 1</th><th class="v" title="Flower 2">Flower 2</th><th class="t auto">Auto</th><th class="v">1</th><th class="v">2</th><th class="v">3</th><th class="v">4</th><th class="v">5</th><th class="v">6</th><th class="v">7</th><th class="v">8</th><th class="t tele">TeleOp</th><th class="t all">Match</th><th></th></tr></thead>
+    <tbody><tr><th class="mt"><span class="dot red"></span>Q4</th><td class="al">Red</td><td class="v perfect" data-tip="Q4 auto · Preloads|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v" data-tip="Q4 auto · Load 1|3 of 4|make make miss make"><b>3/4</b><span class="p"><i class="h"></i><i class="h"></i><i class="m"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q4 auto · Flower 2|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="t auto"><b>9/10</b><small>90%</small></td><td class="v zero" data-tip="Q4 TeleOp · group 1|0 of 1|miss"><b>0/1</b><span class="p"><i class="m"></i></span></td><td class="v" data-tip="Q4 TeleOp · group 2|1 of 2|miss make"><b>1/2</b><span class="p"><i class="m"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q4 TeleOp · group 3|1 of 1|make"><b>1/1</b><span class="p"><i class="h"></i></span></td><td class="v perfect" data-tip="Q4 TeleOp · group 4|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q4 TeleOp · group 5|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q4 TeleOp · group 6|1 of 1|make"><b>1/1</b><span class="p"><i class="h"></i></span></td><td class="v perfect" data-tip="Q4 TeleOp · group 7|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v" data-tip="Q4 TeleOp · group 8|2 of 3|make make miss"><b>2/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="m"></i></span></td><td class="t tele"><b>13/16</b><small>81%</small></td><td class="t all"><b>22/26</b><small>85%</small></td><td class="lk"><a href="shot-map-2026-12-12-q4.html">map</a></td></tr>
+<tr><th class="mt"><span class="dot blue"></span>Q11</th><td class="al">Blue</td><td class="v perfect" data-tip="Q11 auto · Preloads|4 of 4|make make make make"><b>4/4</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q11 auto · Load 1|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q11 auto · Flower 2|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="t auto"><b>10/10</b><small>100%</small></td><td class="v" data-tip="Q11 TeleOp · group 1|2 of 4|miss miss make make"><b>2/4</b><span class="p"><i class="m"></i><i class="m"></i><i class="h"></i><i class="h"></i></span></td><td class="v" data-tip="Q11 TeleOp · group 2|2 of 3|make miss make"><b>2/3</b><span class="p"><i class="h"></i><i class="m"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q11 TeleOp · group 3|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v" data-tip="Q11 TeleOp · group 4|1 of 3|miss make miss"><b>1/3</b><span class="p"><i class="m"></i><i class="h"></i><i class="m"></i></span></td><td class="v perfect" data-tip="Q11 TeleOp · group 5|4 of 4|make make make make"><b>4/4</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v zero" data-tip="Q11 TeleOp · group 6|0 of 1|miss"><b>0/1</b><span class="p"><i class="m"></i></span></td><td class="v empty">·</td><td class="v empty">·</td><td class="t tele"><b>11/17</b><small>65%</small></td><td class="t all"><b>21/27</b><small>78%</small></td><td class="lk"><a href="shot-map-2026-12-12-q11.html">map</a></td></tr>
+<tr><th class="mt"><span class="dot red"></span>Q17</th><td class="al">Red</td><td class="v perfect" data-tip="Q17 auto · Preloads|4 of 4|make make make make"><b>4/4</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q17 auto · Load 1|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q17 auto · Flower 2|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="t auto"><b>10/10</b><small>100%</small></td><td class="v perfect" data-tip="Q17 TeleOp · group 1|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q17 TeleOp · group 2|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q17 TeleOp · group 3|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q17 TeleOp · group 4|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q17 TeleOp · group 5|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v zero" data-tip="Q17 TeleOp · group 6|0 of 1|miss"><b>0/1</b><span class="p"><i class="m"></i></span></td><td class="v perfect" data-tip="Q17 TeleOp · group 7|4 of 4|make make make make"><b>4/4</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q17 TeleOp · group 8|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="t tele"><b>17/18</b><small>94%</small></td><td class="t all"><b>27/28</b><small>96%</small></td><td class="lk"><a href="shot-map-2026-12-12-q17.html">map</a></td></tr>
+<tr><th class="mt"><span class="dot blue"></span>Q24</th><td class="al">Blue</td><td class="v perfect" data-tip="Q24 auto · Preloads|4 of 4|make make make make"><b>4/4</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q24 auto · Load 1|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q24 auto · Flower 2|4 of 4|make make make make"><b>4/4</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="t auto"><b>10/10</b><small>100%</small></td><td class="v perfect" data-tip="Q24 TeleOp · group 1|1 of 1|make"><b>1/1</b><span class="p"><i class="h"></i></span></td><td class="v perfect" data-tip="Q24 TeleOp · group 2|1 of 1|make"><b>1/1</b><span class="p"><i class="h"></i></span></td><td class="v" data-tip="Q24 TeleOp · group 3|4 of 5|make make miss make make"><b>4/5</b><span class="p"><i class="h"></i><i class="h"></i><i class="m"></i><i class="h"></i><i class="h"></i></span></td><td class="v zero" data-tip="Q24 TeleOp · group 4|0 of 1|miss"><b>0/1</b><span class="p"><i class="m"></i></span></td><td class="v empty">·</td><td class="v empty">·</td><td class="v empty">·</td><td class="v empty">·</td><td class="t tele"><b>6/8</b><small>75%</small></td><td class="t all"><b>16/18</b><small>89%</small></td><td class="lk"><a href="shot-map-2026-12-12-q24.html">map</a></td></tr>
+<tr><th class="mt"><span class="dot none"></span>Q37</th><td class="al">—</td><td class="v perfect" data-tip="Q37 auto · Preloads|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q37 auto · Load 1|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v empty">·</td><td class="t auto"><b>5/5</b><small>100%</small></td><td class="v perfect" data-tip="Q37 TeleOp · group 1|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v zero" data-tip="Q37 TeleOp · group 2|0 of 2|miss miss"><b>0/2</b><span class="p"><i class="m"></i><i class="m"></i></span></td><td class="v" data-tip="Q37 TeleOp · group 3|2 of 3|make make miss"><b>2/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="m"></i></span></td><td class="v" data-tip="Q37 TeleOp · group 4|3 of 4|miss make make make"><b>3/4</b><span class="p"><i class="m"></i><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q37 TeleOp · group 5|4 of 4|make make make make"><b>4/4</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="Q37 TeleOp · group 6|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v empty">·</td><td class="v empty">·</td><td class="t tele"><b>13/17</b><small>76%</small></td><td class="t all"><b>18/22</b><small>82%</small></td><td class="lk"><span class="nolog">no log</span></td></tr>
+<tr><th class="mt"><span class="dot none"></span>P1</th><td class="al">—</td><td class="v perfect" data-tip="P1 auto · Preloads|4 of 4|make make make make"><b>4/4</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="P1 auto · Load 1|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v" data-tip="P1 auto · Flower 2|2 of 3|make miss make"><b>2/3</b><span class="p"><i class="h"></i><i class="m"></i><i class="h"></i></span></td><td class="t auto"><b>9/10</b><small>90%</small></td><td class="v perfect" data-tip="P1 TeleOp · group 1|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v" data-tip="P1 TeleOp · group 2|3 of 4|make miss make make"><b>3/4</b><span class="p"><i class="h"></i><i class="m"></i><i class="h"></i><i class="h"></i></span></td><td class="v" data-tip="P1 TeleOp · group 3|3 of 4|make make make miss"><b>3/4</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i><i class="m"></i></span></td><td class="v" data-tip="P1 TeleOp · group 4|3 of 4|make miss make make"><b>3/4</b><span class="p"><i class="h"></i><i class="m"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="P1 TeleOp · group 5|3 of 3|make make make"><b>3/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="h"></i></span></td><td class="v perfect" data-tip="P1 TeleOp · group 6|1 of 1|make"><b>1/1</b><span class="p"><i class="h"></i></span></td><td class="v empty">·</td><td class="v empty">·</td><td class="t tele"><b>15/18</b><small>83%</small></td><td class="t all"><b>24/28</b><small>86%</small></td><td class="lk"><span class="nolog">no log</span></td></tr>
+<tr><th class="mt"><span class="dot none"></span>P2</th><td class="al">—</td><td class="v" data-tip="P2 auto · Preloads|2 of 3|make make miss"><b>2/3</b><span class="p"><i class="h"></i><i class="h"></i><i class="m"></i></span></td><td class="v zero" data-tip="P2 auto · Load 1|0 of 4|miss miss miss miss"><b>0/4</b><span class="p"><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i></span></td><td class="v zero" data-tip="P2 auto · Flower 2|0 of 4|miss miss miss miss"><b>0/4</b><span class="p"><i class="m"></i><i class="m"></i><i class="m"></i><i class="m"></i></span></td><td class="t auto"><b>2/11</b><small>18%</small></td><td class="v" data-tip="P2 TeleOp · group 1|1 of 2|miss make"><b>1/2</b><span class="p"><i class="m"></i><i class="h"></i></span></td><td class="v" data-tip="P2 TeleOp · group 2|1 of 2|miss make"><b>1/2</b><span class="p"><i class="m"></i><i class="h"></i></span></td><td class="v zero" data-tip="P2 TeleOp · group 3|0 of 1|miss"><b>0/1</b><span class="p"><i class="m"></i></span></td><td class="v" data-tip="P2 TeleOp · group 4|1 of 3|miss make miss"><b>1/3</b><span class="p"><i class="m"></i><i class="h"></i><i class="m"></i></span></td><td class="v zero" data-tip="P2 TeleOp · group 5|0 of 2|miss miss"><b>0/2</b><span class="p"><i class="m"></i><i class="m"></i></span></td><td class="v perfect" data-tip="P2 TeleOp · group 6|2 of 2|make make"><b>2/2</b><span class="p"><i class="h"></i><i class="h"></i></span></td><td class="v empty">·</td><td class="v empty">·</td><td class="t tele"><b>5/12</b><small>42%</small></td><td class="t all"><b>7/23</b><small>30%</small></td><td class="lk"><span class="nolog">no log</span></td></tr><tr class="tot"><th class="mt">All</th><td class="al"></td><td class="v"><b>24/25</b><small>96%</small></td><td class="v"><b>16/21</b><small>76%</small></td><td class="v"><b>15/20</b><small>75%</small></td><td class="t auto"><b>55/66</b><small>83%</small></td><td class="v empty"></td><td class="v empty"></td><td class="v empty"></td><td class="v empty"></td><td class="v empty"></td><td class="v empty"></td><td class="v empty"></td><td class="v empty"></td><td class="t tele"><b>80/106</b><small>75%</small></td><td class="t all"><b>135/172</b><small>78%</small></td><td></td></tr></tbody>
+  </table></div>
+</section>
+
+<section class="panel">
+  <h2>Match stats</h2>
+  <p class="cap">A volley is one auto shooting stop or one TeleOp shooting group from your transcript. A clean volley has every shot made.</p>
+  <div class="scroll"><table class="st">
+    <thead><tr><th class="mt">Match</th><th>Shots</th><th>Made</th><th>Missed</th><th>Hit %</th><th>Auto %</th><th>TeleOp %</th><th>Volleys</th><th title="Volleys with every shot made">Clean volleys</th><th title="First shot of each volley made">First-shot makes</th><th title="Most makes in a row">Best streak</th><th>Your notes</th></tr></thead>
+    <tbody><tr><th class="mt"><span class="dot red"></span>Q4</th><td>26</td><td>22</td><td>4</td><td class="hl">85%</td><td>90%</td><td>81%</td><td>11</td><td>7/11</td><td>9/11</td><td>13</td><td class="nt">TeleOp 1: no flywheel speed</td></tr>
+<tr><th class="mt"><span class="dot blue"></span>Q11</th><td>27</td><td>21</td><td>6</td><td class="hl">78%</td><td>100%</td><td>65%</td><td>9</td><td>5/9</td><td>6/9</td><td>10</td><td class="nt">TeleOp 1: no flywheel</td></tr>
+<tr><th class="mt"><span class="dot red"></span>Q17</th><td>28</td><td>27</td><td>1</td><td class="hl">96%</td><td>100%</td><td>94%</td><td>11</td><td>10/11</td><td>10/11</td><td>21</td><td class="nt"><span class=nolog>—</span></td></tr>
+<tr><th class="mt"><span class="dot blue"></span>Q24</th><td>18</td><td>16</td><td>2</td><td class="hl">89%</td><td>100%</td><td>75%</td><td>7</td><td>5/7</td><td>6/7</td><td>14</td><td class="nt">TeleOp 3: messed up pinpoint</td></tr>
+<tr><th class="mt"><span class="dot none"></span>Q37</th><td>22</td><td>18</td><td>4</td><td class="hl">82%</td><td>100%</td><td>76%</td><td>8</td><td>5/8</td><td>6/8</td><td>9</td><td class="nt">Auto 2: stopped; TeleOp 3: tipping hive</td></tr>
+<tr><th class="mt"><span class="dot none"></span>P1</th><td>28</td><td>24</td><td>4</td><td class="hl">86%</td><td>90%</td><td>83%</td><td>9</td><td>5/9</td><td>9/9</td><td>8</td><td class="nt"><span class=nolog>—</span></td></tr>
+<tr><th class="mt"><span class="dot none"></span>P2</th><td>23</td><td>7</td><td>16</td><td class="hl">30%</td><td>18%</td><td>42%</td><td>9</td><td>1/9</td><td>2/9</td><td>2</td><td class="nt">Auto 1: no tip</td></tr></tbody>
+  </table></div>
+</section>
+
+<p class="cap">Source: shots-2026-12-12.csv (your hit/miss transcript). Q37, P1 and P2 have no robot logs, so they have no shot maps and no alliance. Auto columns for those matches are the volleys in the order you called them.</p>
+</div>
+<div id="tip" hidden></div>
+<script>
+const tip=document.getElementById("tip");
+document.querySelectorAll("td[data-tip]").forEach(td=>{
+  td.addEventListener("mousemove",ev=>{
+    const [h,s,seq]=td.dataset.tip.split("|");
+    tip.innerHTML="";
+    const a=document.createElement("div");a.className="h";a.textContent=h;
+    const b=document.createElement("div");b.textContent=s+" made";
+    const c=document.createElement("div");c.className="k";c.textContent=seq;
+    tip.append(a,b,c);tip.hidden=false;
+    const r=tip.getBoundingClientRect();
+    let x=ev.clientX+14,y=ev.clientY+14;
+    if(x+r.width>innerWidth-8)x=ev.clientX-r.width-14;
+    if(y+r.height>innerHeight-8)y=ev.clientY-r.height-14;
+    tip.style.left=x+"px";tip.style.top=y+"px";
+  });
+  td.addEventListener("mouseleave",()=>{tip.hidden=true});
+});
+</script>
+</body>
+</html>
