@@ -1,0 +1,6 @@
+t_ms,result,angle_deg,target_rpm,rpm_avg,shooter_power,battery_v,cluster_seen,cluster_pct,cluster_age_ms,cam_range,cam_bearing,cam_elevation,cam_yaw,robot_range,robot_bearing,target_height,aim_source,aim_error_deg,secs_since_shot,shot_angle_deg,shot_target_rpm,shot_rpm_avg,shot_cam_range,shot_cam_bearing,shot_robot_range,shot_robot_bearing,shot_target_height,shot_aim_error_deg,hood_pos,hood_calibrated,shot_hood_pos,shot_number,hit_rpm,dip_rpm,recovery_ms,eligible,not_eligible_why,alliance,target_cell,hive_up,hive_up_inferred,hive_seen_secs_ago
+43744,FEED,32.0,1800.0,0.0,1.0,12.56,false,,,,,,,,,,ODOMETRY,-33.45,,,,,,,,,,,0.677,false,,,,,,,,RED,RED_SCORING,SCORING,false,32.54
+44813,FEED,32.0,1800.0,1754.37,0.53,11.82,false,,,,,,,,,,ODOMETRY,-33.46,,,,,,,,,,,0.677,false,,,,,,,,RED,RED_SCORING,SCORING,false,33.61
+46100,FEED,32.0,1800.0,2007.93,0.37,11.23,false,,,,,,,,,,ODOMETRY,-33.45,,,,,,,,,,,0.677,false,,,,,,,,RED,RED_SCORING,SCORING,false,34.9
+47633,FEED,32.0,1800.0,1896.68,0.36,11.98,false,,,,,,,,,,ODOMETRY,-33.45,,,,,,,,,,,0.677,false,,,,,,,,RED,RED_SCORING,SCORING,false,36.43
+50365,FEED,32.0,1800.0,1809.22,0.36,12.03,false,,,,,,,,,,ODOMETRY,-33.45,,,,,,,,,,,0.677,false,,,,,,,,RED,RED_SCORING,SCORING,false,39.16

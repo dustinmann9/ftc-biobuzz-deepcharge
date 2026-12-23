@@ -1,0 +1,31 @@
+--------- beginning of main
+12-12 16:17:06.032   986  1277 V RobotCore: thread: ...terminating 'OpModeThread'
+12-12 16:17:06.037   986  1228 I RobotCore: Attempting to switch to OpMode BioBuzz TeleOp (Backup)
+12-12 16:17:06.042   986  1228 I RobotCore: ******************** START - OPMODE BioBuzz TeleOp (Backup) ********************
+12-12 16:17:06.232   986  1228 D HardwareMap: Clearing which device instances have been retrieved
+12-12 16:17:06.236   986  1228 D HardwareMap: Clearing which device instances have been retrieved
+12-12 16:17:06.242   986  1278 V RobotCore: thread: 'OpModeThread' starting...
+12-12 16:17:06.269   986  1207 V Robocol : sending CMD_NOTIFY_INIT_OP_MODE(11140), attempt: 0
+12-12 16:17:06.308   986  1278 I I2C     : Automatically initializing I2C device BHI260IMU (BHI260 IMU on USB (embedded); module 173; bus 0; addr7=0x28)
+12-12 16:17:06.310   986  1278 V BHI260IMU: Suppressing I2C warnings while we check for a BHI260AP IMU
+12-12 16:17:06.313   986  1278 V BHI260IMU: Found BHI260AP IMU
+12-12 16:17:06.328   986  1278 D BHI260IMU: Firmware version: 20
+12-12 16:17:06.342   986  1278 V BHI260IMU: Suppressing I2C warnings while we check for a BHI260AP IMU
+12-12 16:17:06.345   986  1278 V BHI260IMU: Found BHI260AP IMU
+12-12 16:17:06.360   986  1278 D BHI260IMU: Firmware version: 20
+12-12 16:17:06.827   986  1203 V Robocol : received command: CMD_RUN_OP_MODE(10929) BioBuzz TeleOp (Backup)
+12-12 16:17:06.869   986  1207 V Robocol : sending CMD_NOTIFY_RUN_OP_MODE(11262), attempt: 0
+12-12 16:17:09.346   986  1203 V Robocol : received command: CMD_INIT_OP_MODE(10969) $Stop$Robot$
+12-12 16:17:09.371   986  1278 E LynxI2cDeviceSynch: placeholder: readTimestamped
+12-12 16:17:09.372   986  1278 W BHI260IMU: getRobotOrientationAsQuaternion(): Failed to retrieve valid quaternion from IMU. Returning the identity quaternion.
+12-12 16:17:09.377   986  1278 D RobotCore: User runOpModeMethod exited
+12-12 16:17:09.381   986  1278 V RobotCore: thread: ...terminating 'OpModeThread'
+12-12 16:17:09.385   986  1228 I RobotCore: Attempting to switch to OpMode $Stop$Robot$
+12-12 16:17:09.387   986  1228 I RobotCore: ******************** STOP - OPMODE /storage/emulated/0/FIRST/matchlogs/Match-0-BioBuzz_TeleOp_(Backup).txt ********************
+12-12 16:17:09.391   986  1228 D HardwareMap: Clearing which device instances have been retrieved
+12-12 16:17:09.391   986  1280 I RobotCore: saving match logcat to /storage/emulated/0/FIRST/matchlogs/Match-0-BioBuzz_TeleOp_(Backup).txt
+12-12 16:17:09.392   986  1280 I RobotCore: logging command line: exec logcat -d -T '12-12 16:17:6.000' -f '/storage/emulated/0/FIRST/matchlogs/Match-0-BioBuzz_TeleOp_(Backup).txt' -n4 -v threadtime UsbRequestJNI:S UsbRequest:S art:W ThreadPool:W System:W ExtendedExtractor:W OMXClient:W MediaPlayer:W dalvikvm:W  *:V
+12-12 16:17:09.393   986  1228 D HardwareMap: Clearing which device instances have been retrieved
+12-12 16:17:09.395   986  1282 V RobotCore: thread: 'OpModeThread' starting...
+12-12 16:17:09.429   986  1207 V Robocol : sending CMD_NOTIFY_INIT_OP_MODE(11929), attempt: 0
+12-12 16:17:09.429   986  1207 V Robocol : sending CMD_NOTIFY_RUN_OP_MODE(11931), attempt: 0

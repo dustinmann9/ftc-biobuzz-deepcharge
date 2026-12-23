@@ -82,6 +82,14 @@ public class ShooterDm implements SubsystemDm {
     public static double DIP_RPM = 75;
     /** The wheel must stay within DIP_RPM of the target this long before its integral counts as "before the shot". */
     public static double STEADY_MS = 300;
+    /**
+     * Recovery boost: once the wheel has been at speed, falling more than this far below the
+     * target (fast reading) runs it at MAX_POWER until it's back within this much. 0 = off (the
+     * controller alone, ~0.55 power in a dip). 2026-12-22: added for back-to-back feeding with
+     * the transport2 motor, where the third ball came out weak. Readings step ~43 RPM, so keep
+     * it above that or noise alone triggers it.
+     */
+    public static double BOOST_BELOW_RPM = 60;
     public static double NOMINAL_VOLTS = 12.0;
     public static double MAX_POWER = 1.0;
     /**
@@ -152,6 +160,7 @@ public class ShooterDm implements SubsystemDm {
     private int windupCuts = 0;
     private final ElapsedTime loopTimer = new ElapsedTime();
     private boolean powerMaxed = false;
+    private boolean boosting = false;      // recovery boost running this loop (BOOST_BELOW_RPM)
     // This loop's readings, kept for the match recording so it doesn't ask the hub again.
     private double measuredRpm = 0;
     private double avgRpm = 0;
@@ -401,22 +410,27 @@ public class ShooterDm implements SubsystemDm {
             power = 0;
             integral = 0;
             powerMaxed = false;
+            boosting = false;
             steadyKnown = false;
             inDip = false;
         } else {
             double feedforward = (KV * TARGET_RPM + KS) * NOMINAL_VOLTS / volts;
             double error = TARGET_RPM - rpm;
             limitWindup(error);
+            // Recovery boost: once the wheel has been at speed, a dip of more than BOOST_BELOW_RPM
+            // (a ball went through) gets full power until it's back, instead of the ~0.55 the
+            // controller alone gives.
+            boosting = BOOST_BELOW_RPM > 0 && reachedSpeed && error > BOOST_BELOW_RPM;
             double unclipped = feedforward + KP * error + KI * integral;
             // Integrate only while it can help: not while the power is already flat out in the
-            // direction the error wants (that would wind up and overshoot later).
-            boolean saturated = (unclipped >= MAX_POWER && error > 0) || (unclipped <= 0 && error < 0);
+            // direction the error wants (that would wind up and overshoot later), nor while boosting.
+            boolean saturated = boosting || (unclipped >= MAX_POWER && error > 0) || (unclipped <= 0 && error < 0);
             if (!saturated && KI > 0) {
                 integral += error * dt;
                 integral = Range.clip(integral, -MAX_I_POWER / KI, MAX_I_POWER / KI);
             }
-            power = Range.clip(feedforward + KP * error + KI * integral, 0, MAX_POWER);
-            powerMaxed = power >= MAX_POWER && error > 50;   // well short, not reading noise
+            power = boosting ? MAX_POWER : Range.clip(feedforward + KP * error + KI * integral, 0, MAX_POWER);
+            powerMaxed = !boosting && power >= MAX_POWER && error > 50;   // well short, not reading noise
 
             // Driven forward but reading backwards: wrong encoder cable/direction. Stop at once,
             // or the controller would push harder and harder to "catch up".
@@ -524,6 +538,7 @@ public class ShooterDm implements SubsystemDm {
         recorder.put("shooter_i_power", KI * integral);
         recorder.put("shooter_windup_cut", windupCut);
         recorder.put("shooter_power_maxed", powerMaxed);
+        recorder.put("shooter_boost", boosting);
         recorder.put("shooter_encoder_fault", encoderFault);
         if (encoderFault != recordedFault) {
             recorder.event(encoderFault ? "SHOOTER ENCODER FAULT: " + faultReason : "shooter encoder fault cleared");

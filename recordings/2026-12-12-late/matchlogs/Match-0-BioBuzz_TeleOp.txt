@@ -1,0 +1,26 @@
+--------- beginning of main
+12-11 19:53:15.103  2201  2335 V Robocol : received command: CMD_SET_MATCH_NUMBER(18897) 0
+12-11 19:53:15.105  2201  2335 V Robocol : received command: CMD_INIT_OP_MODE(18898) BioBuzz TeleOp
+12-11 19:53:15.135  2201  2464 V RobotCore: thread: ...terminating 'OpModeThread'
+12-11 19:53:15.143  2201  2361 I RobotCore: Attempting to switch to OpMode BioBuzz TeleOp
+12-11 19:53:15.149  2201  2361 I RobotCore: ******************** START - OPMODE BioBuzz TeleOp ********************
+12-11 19:53:15.349  2201  2361 D HardwareMap: Clearing which device instances have been retrieved
+12-11 19:53:15.353  2201  2361 D HardwareMap: Clearing which device instances have been retrieved
+12-11 19:53:15.357  2201  2465 V RobotCore: thread: 'OpModeThread' starting...
+12-11 19:53:15.359  2201  2465 I I2C     : Automatically initializing I2C device GoBildaPinpointDriver (USB (embedded); module 173; bus 1; addr7=0x31)
+12-11 19:53:15.381  2201  2345 V Robocol : sending CMD_NOTIFY_INIT_OP_MODE(44461), attempt: 0
+12-11 19:53:15.703  2201  2335 V Robocol : received command: CMD_RUN_OP_MODE(18915) BioBuzz TeleOp
+12-11 19:53:15.742  2201  2345 V Robocol : sending CMD_NOTIFY_RUN_OP_MODE(44532), attempt: 0
+12-11 19:53:31.463  2201  2335 V Robocol : received command: CMD_INIT_OP_MODE(19420) $Stop$Robot$
+12-11 19:53:31.485  2201  2465 E LynxI2cDeviceSynch: placeholder: readTimestamped
+12-11 19:53:31.487  2201  2465 D RobotCore: User runOpModeMethod exited
+12-11 19:53:31.491  2201  2465 V RobotCore: thread: ...terminating 'OpModeThread'
+12-11 19:53:31.494  2201  2361 I RobotCore: Attempting to switch to OpMode $Stop$Robot$
+12-11 19:53:31.497  2201  2361 I RobotCore: ******************** STOP - OPMODE /storage/emulated/0/FIRST/matchlogs/Match-0-BioBuzz_TeleOp.txt ********************
+12-11 19:53:31.505  2201  2361 D HardwareMap: Clearing which device instances have been retrieved
+12-11 19:53:31.505  2201  2467 I RobotCore: saving match logcat to /storage/emulated/0/FIRST/matchlogs/Match-0-BioBuzz_TeleOp.txt
+12-11 19:53:31.505  2201  2467 I RobotCore: logging command line: exec logcat -d -T '12-11 19:53:15.000' -f '/storage/emulated/0/FIRST/matchlogs/Match-0-BioBuzz_TeleOp.txt' -n4 -v threadtime UsbRequestJNI:S UsbRequest:S art:W ThreadPool:W System:W ExtendedExtractor:W OMXClient:W MediaPlayer:W dalvikvm:W  *:V
+12-11 19:53:31.507  2201  2361 D HardwareMap: Clearing which device instances have been retrieved
+12-11 19:53:31.509  2201  2469 V RobotCore: thread: 'OpModeThread' starting...
+12-11 19:53:31.541  2201  2345 V Robocol : sending CMD_NOTIFY_INIT_OP_MODE(49209), attempt: 0
+12-11 19:53:31.542  2201  2345 V Robocol : sending CMD_NOTIFY_RUN_OP_MODE(49211), attempt: 0

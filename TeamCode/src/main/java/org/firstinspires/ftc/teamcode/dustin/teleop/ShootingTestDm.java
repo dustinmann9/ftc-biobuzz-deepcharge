@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.dustin.teleop;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
+
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
@@ -98,7 +98,6 @@ import java.util.List;
  *   dm_shooting_test_*.csv  every loop: angle, flywheel, intake/transport, camera. No odometry.
  */
 @Configurable
-@Disabled   // hidden from the Driver Station list 2026-12-12 for competition; delete this line to bring it back
 @TeleOp(name = "Shooting Test (Dustin)", group = "Dustin")
 public class ShootingTestDm extends LinearOpMode {
 
@@ -109,6 +108,12 @@ public class ShootingTestDm extends LinearOpMode {
     public static double RPM_STEP = 25;
     public static double MIN_RPM = 0;
     public static double MAX_RPM = 6000;
+    /**
+     * true = held Square feeds only while the flywheel is at speed (ShooterDm.feedAllowed()).
+     * false = held Square feeds nonstop, as fast as the transport can (2026-12-19: timing the
+     * transport2 motor's shot-to-shot cycle). Only this test; TeleOp still waits.
+     */
+    public static boolean WAIT_FOR_FLYWHEEL = false;
 
     private PedroDriveDm drive;
     private DashboardDm dashboard;
@@ -360,8 +365,10 @@ public class ShootingTestDm extends LinearOpMode {
             recorder.event(shooter.isSpinning() ? "flywheel on" : "flywheel off");
         }
         // Held Square feeds only while the flywheel is at speed, waiting at most
-        // ShooterDm.FEED_WAIT_TIMEOUT_MS (ShooterDm.feedAllowed()).
-        boolean feeding = shooter.feedAllowed(feed.down());
+        // ShooterDm.FEED_WAIT_TIMEOUT_MS (ShooterDm.feedAllowed()) -- unless WAIT_FOR_FLYWHEEL
+        // is off, then it feeds nonstop. feedAllowed() runs either way to keep its bookkeeping.
+        boolean atSpeedFeed = shooter.feedAllowed(feed.down());
+        boolean feeding = WAIT_FOR_FLYWHEEL ? atSpeedFeed : feed.down();
         intake.setState(intakeOn.isOn() ? IntakeDm.State.INTAKE : IntakeDm.State.OFF);
         transport.setSides(intakeOn.isOn() ? TransportDm.State.FEED : TransportDm.State.OFF,
                 feeding ? TransportDm.State.FEED : TransportDm.State.OFF);

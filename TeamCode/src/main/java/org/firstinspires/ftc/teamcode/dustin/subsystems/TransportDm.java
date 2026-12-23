@@ -2,6 +2,8 @@ package org.firstinspires.ftc.teamcode.dustin.subsystems;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
@@ -17,6 +19,11 @@ import org.firstinspires.ftc.teamcode.dustin.lib.MatchRecorderDm;
  * robot had both REVERSED).
  * If pieces get pushed the wrong way by one side, flip that side's REVERSED flag.
  *
+ * STAGE 2 MOTOR (2026-12-19 test): the flywheel-side stage can be a motor instead of the
+ * transportRight servo. If the robot configuration has a motor named STAGE2_MOTOR_NAME
+ * ("transport2"), it runs the right side with the MOTOR_* powers; otherwise the transportRight
+ * servo is used as before. Nothing else changes: "right" below means whichever one is fitted.
+ *
  * Missing servos are reported on the dashboard, never a crash.
  */
 @Configurable
@@ -27,6 +34,13 @@ public class TransportDm implements SubsystemDm {
     public static String RIGHT_NAME = "transportRight";
     public static boolean LEFT_REVERSED = true;   // replacement servo (2026-11-25) turns the other way
     public static boolean RIGHT_REVERSED = false;
+
+    /** The flywheel-side stage as a motor; used instead of RIGHT_NAME when it's in the config. */
+    public static String STAGE2_MOTOR_NAME = "transport2";
+    /** Flip if the motor pushes balls away from the flywheel. */
+    public static boolean STAGE2_MOTOR_REVERSED = true;    // 2026-12-19: FORWARD pushed balls away from the flywheel
+    public static double MOTOR_FEED_POWER = 1.0;
+    public static double MOTOR_REVERSE_POWER = -1.0;
 
     public static double FEED_POWER = 1.0;
     public static double REVERSE_POWER = -1.0;
@@ -41,7 +55,8 @@ public class TransportDm implements SubsystemDm {
     public enum State { OFF, FEED, REVERSE }
 
     private final CRServo left;
-    private final CRServo right;
+    private final DcMotorSimple right;      // the stage 2 motor, or the transportRight servo
+    private final boolean rightIsMotor;
     private final String status;
     private State state = State.OFF;        // left side (and both, when set with setState)
     private State rightState = State.OFF;
@@ -52,16 +67,22 @@ public class TransportDm implements SubsystemDm {
     public TransportDm(HardwareMap hardwareMap) {
         left = ENABLED ? HardwareDm.get(hardwareMap, CRServo.class, LEFT_NAME, s -> s.setDirection(
                 LEFT_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD)) : null;
-        right = ENABLED ? HardwareDm.get(hardwareMap, CRServo.class, RIGHT_NAME, s -> s.setDirection(
+        DcMotorEx motor = ENABLED ? HardwareDm.get(hardwareMap, DcMotorEx.class, STAGE2_MOTOR_NAME, m -> {
+            m.setDirection(STAGE2_MOTOR_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+            m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        }) : null;
+        rightIsMotor = motor != null;
+        right = rightIsMotor ? motor : ENABLED ? HardwareDm.get(hardwareMap, CRServo.class, RIGHT_NAME, s -> s.setDirection(
                 RIGHT_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD)) : null;
 
         if (!ENABLED) {
             status = "disabled";
         } else if (left == null || right == null) {
             status = "MISSING" + (left == null ? " '" + LEFT_NAME + "'" : "")
-                    + (right == null ? " '" + RIGHT_NAME + "'" : "") + " in robot config";
+                    + (right == null ? " '" + STAGE2_MOTOR_NAME + "' or '" + RIGHT_NAME + "'" : "") + " in robot config";
         } else {
-            status = "active";
+            status = rightIsMotor ? "active, stage 2 = motor '" + STAGE2_MOTOR_NAME + "'" : "active";
         }
     }
 
@@ -95,7 +116,7 @@ public class TransportDm implements SubsystemDm {
             left.setPower(powerFor(state));
         }
         if (right != null) {
-            right.setPower(rightStopped ? 0 : powerFor(rightState));
+            right.setPower(rightStopped ? 0 : rightPowerFor(rightState));
         }
     }
 
@@ -103,6 +124,18 @@ public class TransportDm implements SubsystemDm {
         switch (state) {
             case FEED:    return FEED_POWER;
             case REVERSE: return REVERSE_POWER;
+            default:      return 0;
+        }
+    }
+
+    /** The right side's power: the MOTOR_* powers when it's the stage 2 motor. */
+    private double rightPowerFor(State state) {
+        if (!rightIsMotor) {
+            return powerFor(state);
+        }
+        switch (state) {
+            case FEED:    return MOTOR_FEED_POWER;
+            case REVERSE: return MOTOR_REVERSE_POWER;
             default:      return 0;
         }
     }
