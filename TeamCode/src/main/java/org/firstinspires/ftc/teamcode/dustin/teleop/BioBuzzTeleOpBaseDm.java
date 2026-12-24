@@ -29,8 +29,8 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
 
 /**
  * Everything both BioBuzz TeleOps share: controls, field-centric math, mechanisms, dashboard.
- * The two OpModes differ only in which DriveTrain createDrive() returns. A control change made
- * here reaches both, so the backup never drifts out of date.
+ * The OpModes (RED TeleOp, BLUE TeleOp) differ only in alliance() and createDrive(). A control
+ * change made here reaches both.
  *
  * Not an OpMode on its own (it's abstract and has no @TeleOp), so it never shows on the DS.
  * The loop never waits for anything.
@@ -54,12 +54,12 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  *                     isAtRpm() from vision/ShotTableDm -- stubs for now -- aimed, hood at its
  *                     angle). See AimingDm.updateLights().
  *   R1 (right bumper) hold: drive to the shooting spot and aim (sticks ignored); let go to stop
- *   D-pad Left/Right  INIT only: alliance BLUE / RED, and its match start pose
+ *   D-pad Left/Right  unused (the alliance is fixed by the OpMode: RED / BLUE TeleOp)
  *   D-pad Up          target override: SCORING, press again for AUDIENCE...
  *   D-pad Down        target back to automatic (our HIVE's up CELL)
  *   Y                 unused
  *
- * START: in INIT, pick the alliance and put the robot at its start (against the wall, centered on
+ * START: run the TeleOp for your alliance, and in INIT put the robot at its start (against the wall, centered on
  * the up HIVE, facing it), and keep it still: the camera learns where the CELLs are from there.
  * Camera, HIVE state, target, lights: vision/AimingDm.
  * No camera: no target, L1/R1 do nothing, the TeleOp drives as before.
@@ -95,6 +95,9 @@ import org.firstinspires.ftc.teamcode.dustin.vision.TargetTrackerDm;
  * plus a snapshot every 2 s go to the robot log too (adb logcat -s DeepCharge).
  */
 public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
+
+    /** This OpMode's alliance: aiming, match start pose and field-centric "up" all follow it. */
+    protected abstract HiveStateDm.Alliance alliance();
 
     /** Which drivetrain this TeleOp uses. Called once, during init. */
     protected abstract DriveTrainDm createDrive(HardwareMap hardwareMap);
@@ -135,8 +138,6 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
     private final ButtonDm lockPosition   = buttons.add(() -> pad.b);
     private final ButtonDm aim            = buttons.add(() -> pad.left_bumper);
     private final ButtonDm goToShot       = buttons.add(() -> pad.right_bumper);
-    private final ButtonDm pickBlue       = buttons.add(() -> pad.dpad_left);
-    private final ButtonDm pickRed        = buttons.add(() -> pad.dpad_right);
     private final ButtonDm overrideNext   = buttons.add(() -> pad.dpad_up);
     private final ButtonDm overrideOff    = buttons.add(() -> pad.dpad_down);
 
@@ -203,20 +204,15 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
     }
 
     private void runRecorded() {
-        // INIT: sensors and camera live, the D-pad picks the alliance, nothing moves.
+        // INIT: sensors and camera live, nothing moves. The alliance comes from the OpMode.
+        aiming.setAlliance(alliance());
         aiming.startInit(drive);
         while (opModeInInit()) {
             readGamepad();
             intakeOn.setOn(false);   // an operator tap during INIT mustn't start the intake at PLAY
             guard.run("drive", drive::update);
-            if (pickBlue.pressed()) {
-                aiming.pickAlliance(HiveStateDm.Alliance.BLUE, drive);
-            } else if (pickRed.pressed()) {
-                aiming.pickAlliance(HiveStateDm.Alliance.RED, drive);
-            }
             updateTarget();
-            dashboard.addLine("BioBuzz TeleOp [" + drive.name() + "] ready. D-pad Left/Right: alliance "
-                    + aiming.alliance() + ". Press PLAY.");
+            dashboard.addLine(aiming.alliance() + " ALLIANCE TeleOp [" + drive.name() + "] ready. Press PLAY.");
             dashboard.addLine("Robot against the wall, centered on the up HIVE, facing it, and still.");
             guard.run("lights", () -> aiming.updateLights(drive, dashboard, shooter.isSpinning(), shooter.getAvgRPM(), hoodReady()));
             guard.run("camera", () -> aiming.report(dashboard, drive));

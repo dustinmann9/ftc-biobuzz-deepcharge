@@ -1,6 +1,6 @@
 # dustin/ TODO
 
-Work for `BioBuzz TeleOp (Dustin)` and what comes after it. See `readme.md` for how this folder
+Work for `RED / BLUE TeleOp (Dustin)` and what comes after it. See `readme.md` for how this folder
 is kept separate from the rest of the code.
 
 ## Where things stand (2026-12-02)

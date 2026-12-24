@@ -90,7 +90,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
  * All values are live-editable in Panels (Configurables > BiobuzzRedFlowerShootAtFlower), read at PLAY.
  */
 @Configurable
-@Autonomous(name = "1 RED MAIN - Flower Shoot", group = "Autonomous")
+@Autonomous(name = "1 RED MAIN - Flower Shoot", group = "Autonomous", preselectTeleOp = "RED TeleOp (Dustin)")
 public class BiobuzzRedFlowerShootAtFlower extends OpMode {
 
     /** Where the robot is placed (same as BiobuzzRedAuto). */

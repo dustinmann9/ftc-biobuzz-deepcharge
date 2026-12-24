@@ -45,7 +45,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
  * Needs this robot's Pedro tuning finished first.
  */
 @Configurable
-@Autonomous(name = "2 RED SECONDARY - Wait, Shoot, Park", group = "Autonomous")
+@Autonomous(name = "2 RED SECONDARY - Wait, Shoot, Park", group = "Autonomous", preselectTeleOp = "RED TeleOp (Dustin)")
 public class BiobuzzRedPark extends OpMode {
 
     public static double HEADING_DEG = 180;

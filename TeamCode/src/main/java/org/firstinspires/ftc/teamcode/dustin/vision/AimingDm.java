@@ -23,7 +23,8 @@ import java.util.List;
  * shot is good (ShotWindowDm), and the driver lights (IndicatorLightsDm).
  *
  * The OpMode decides the buttons; this class decides what they mean:
- *   pickAlliance()        INIT only: alliance, and its match start pose
+ *   setAlliance()         before startInit(): the OpMode's alliance (RED / BLUE TeleOp)
+ *   pickAlliance()        INIT only: change the alliance and its match start pose (test OpModes)
  *   overrideNext/Off()    aim at a chosen CELL instead of our up CELL, or go back to automatic
  *   turnPower()           L1: turn power that points the front at the target (null = no target,
  *                         let the driver turn)
@@ -96,6 +97,11 @@ public class AimingDm {
     /** Seconds since either of our CELLs was last seen (infinite = never). */
     public double upSeenSecAgo() {
         return hive.lastSeenSec(alliance);
+    }
+
+    /** The alliance, fixed by the OpMode. Call before startInit(). */
+    public void setAlliance(Alliance alliance) {
+        this.alliance = alliance;
     }
 
     /** Aim at this CELL only (and pick its alliance). Call before startInit(). */
