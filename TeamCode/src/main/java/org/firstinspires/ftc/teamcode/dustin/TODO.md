@@ -5,8 +5,9 @@ is kept separate from the rest of the code.
 
 ## Where things stand (2026-12-02)
 
-- Branch `dustin-dev`, backed up to the fork (`fork/dustin-dev`, no PR; 50 commits on Raj's
-  master `be9fe4f`). The robot runs `b5feaac` (adds the Hood Speed Test). OpModes, group "Dustin": BioBuzz TeleOp, Camera Test, Shooting Test, Hood Range
+- Branch `mainline` (since 2026-12-24; it replaces `dustin-dev`), the default branch of the fork
+  `dustinmann9/ftc-biobuzz-deepcharge`, built on Raj's master `be9fe4f`. GitHub Pages publishes
+  its `docs/` folder. The robot runs `b5feaac` (adds the Hood Speed Test). OpModes, group "Dustin": BioBuzz TeleOp, Camera Test, Shooting Test, Hood Range
   Test. Robot configuration backups: `config/` (Biobuzz.xml has `hoodGears`, Expansion Hub 2
   servo port 5).
 - Robot today: one bare 6000 RPM shooter motor on `shooterBottom`; flower gate servo broken and
@@ -335,7 +336,8 @@ part one loop, and is recorded). The shooter is one motor, `shooterBottom` (the 
 
 ## Housekeeping
 
-- [ ] Merge master into `dustin-dev` whenever it moves.
+- [ ] Bring Raj's master into `mainline` whenever it moves (keep `mainline`'s FlowerGate
+      and Transport values over Raj's d13234b / 910cea5).
 - [ ] Refresh the driver card once the controls settle.
 - [ ] Driver Y does nothing in the Pedro TeleOp (it was the backup TeleOp's velocity-mode toggle);
       free for something else.
