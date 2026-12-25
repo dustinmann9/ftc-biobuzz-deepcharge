@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
+import org.firstinspires.ftc.teamcode.dustin.drive.DriveRampDm;
 import org.firstinspires.ftc.teamcode.dustin.drive.DriveTrainDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.BatteryDm;
 import org.firstinspires.ftc.teamcode.dustin.lib.ButtonDm;
@@ -122,6 +123,9 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
     private int lastOperatorId;
     // What updateDriving() sent to the drivetrain this loop, for the recording.
     private double cmdForward, cmdLeft, cmdTurn;
+    /** Limits how fast the driver's commands change (battery sag); see DriveRampDm. */
+    private final DriveRampDm ramp = new DriveRampDm();
+    private boolean rampLimiting;
 
     /** Field heading that counts as "away from the driver". Set at start and by button A. */
     private double driverForwardHeading;
@@ -282,6 +286,8 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         }
         if (lockPosition.down()) {
             drive.lock(lockPosition.pressed());
+            ramp.reset();
+            rampLimiting = false;
             cmdForward = 0;
             cmdLeft = 0;
             cmdTurn = 0;
@@ -291,6 +297,8 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         if (goToShot.down()) {
             // Aiming drives (TargetTrackerDm.DRIVE_MAX_POWER); no target = stand still.
             double[] powers = aiming.driveToShotPowers(drive);
+            ramp.reset();
+            rampLimiting = false;
             cmdForward = powers[0];
             cmdLeft = powers[1];
             cmdTurn = powers[2];
@@ -301,9 +309,23 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         // Pedro's frame: +forward, +left, +turn = counter-clockwise. The gamepad's Y axis is
         // negative when pushed forward, and its X axes are positive to the right, so all
         // three are flipped.
-        double forward = -deadzone(pad.left_stick_y);
-        double left = -deadzone(pad.left_stick_x);
-        double turn = -deadzone(pad.right_stick_x) * DriverSettingsDm.TURN_SCALE;
+        double speed = DriverSettingsDm.NORMAL_SPEED;
+        if (slowMode.down()) {
+            speed = DriverSettingsDm.SLOW_SPEED;
+        } else if (turboMode.down()) {
+            speed = DriverSettingsDm.TURBO_SPEED;
+        }
+        double wantForward = -deadzone(pad.left_stick_y) * speed;
+        double wantLeft = -deadzone(pad.left_stick_x) * speed;
+        double wantTurn = -deadzone(pad.right_stick_x) * DriverSettingsDm.TURN_SCALE * speed;
+
+        // Ramp in the driver's frame, before field-centric turns it into the robot's: the robot
+        // turning underneath doesn't count as a change of command.
+        double[] ramped = ramp.step(wantForward, wantLeft, wantTurn);
+        rampLimiting = ramp.limiting(wantForward, wantLeft, wantTurn);
+        double forward = ramped[0];
+        double left = ramped[1];
+        double turn = ramped[2];
 
         if (fieldCentric) {
             // Rotate the stick (which is in the driver's frame) into the robot's frame.
@@ -316,16 +338,9 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
             left = robotLeft;
         }
 
-        double speed = DriverSettingsDm.NORMAL_SPEED;
-        if (slowMode.down()) {
-            speed = DriverSettingsDm.SLOW_SPEED;
-        } else if (turboMode.down()) {
-            speed = DriverSettingsDm.TURBO_SPEED;
-        }
-
-        cmdForward = forward * speed;
-        cmdLeft = left * speed;
-        cmdTurn = turn * speed;
+        cmdForward = forward;
+        cmdLeft = left;
+        cmdTurn = turn;
         Double aimTurn = aim.down() ? aiming.turnPower(drive) : null;
         if (aimTurn != null) {
             cmdTurn = aimTurn;   // aiming turns; the driver still moves
@@ -470,6 +485,7 @@ public abstract class BioBuzzTeleOpBaseDm extends LinearOpMode {
         recorder.put("cmd_forward", running ? cmdForward : null);
         recorder.put("cmd_left", running ? cmdLeft : null);
         recorder.put("cmd_turn", running ? cmdTurn : null);
+        recorder.put("drive_ramping", running ? (rampLimiting ? 1 : 0) : null);
         recorder.put("drive_mode", !running ? null : lockPosition.down() ? "LOCKED"
                 : goToShot.down() ? "TO_SHOT" : aim.down() ? "AIM"
                 : fieldCentric ? "FIELD" : "ROBOT");

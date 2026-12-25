@@ -12,6 +12,13 @@ public class DriverSettingsDm {
     public static double TURBO_SPEED = 1.0;
     /** Turning feels faster than driving at the same power; scale it down separately. */
     public static double TURN_SCALE = 0.8;
+    /**
+     * Drive ramp (DriveRampDm), in power per second: how fast each of forward / left / turn may
+     * grow (ACCEL) and shrink (DECEL). 4 = stopped to full in 0.25 s; 8 = full to stopped in
+     * 0.125 s. Cuts the battery sag from sudden starts. 0 = no limit (the old instant response).
+     */
+    public static double ACCEL_PER_S = 4.0;
+    public static double DECEL_PER_S = 8.0;
     /** Each run starts field-centric (true) or robot-centric; BACK switches for that run only. */
     public static boolean FIELD_CENTRIC = true;
     /**
